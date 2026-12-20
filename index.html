@@ -854,8 +854,6 @@ async function extractPdf(file,doc,gen){
       // Página sin texto: es un escaneo y pasa por OCR
       if(!page){
         txt="[Página "+p+": no se pudo abrir esta página del PDF.]";
-      }else if(escaneadas>=12){
-        txt="[Página "+p+" escaneada: omitida por el límite de OCR de 12 páginas. Sube el resto en otro archivo si necesitas revisarlo.]";
       }else if(ocrRoto){
         txt="[Página "+p+" escaneada: no se pudo leer con OCR ("+ocrRoto+")]";
       }else{
