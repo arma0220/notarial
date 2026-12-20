@@ -338,7 +338,7 @@ footer{max-width:1280px;margin:0 auto;padding:4px 20px 34px;color:var(--muted);f
 </main>
 
 <footer>
-  <b>Alcance de esta herramienta:</b> el cotejo es interno — formato, dígito verificador de la CURP, fechas contenidas en CURP/RFC/clave de elector, entidad probable por C.P. y concordancia entre documentos y contra la referencia capturada. No consulta en línea las bases del INE, RENAPO, SAT ni del Registro Público, por lo que no sustituye la verificación oficial ni el criterio del notario. El OCR puede cometer errores en escaneos de baja calidad: confirma siempre los datos marcados contra el documento original.
+  <b>Alcance de esta herramienta:</b> el cotejo es interno — formato, dígito verificador de la CURP, fechas contenidas en CURP/RFC/clave de elector, entidad probable por C.P. y concordancia entre documentos y contra la referencia capturada. No consulta en línea las bases del INE, RENAPO, SAT ni del Registro Público, por lo que no sustituye la verificación oficial ni el criterio del notario. El OCR puede cometer errores en escaneos de baja calidad: confirma siempre los datos marcados contra el documento original. Las líneas de ruido de anexos con tablas, sellos o letra tenue se descartan y las páginas mayormente ilegibles se marcan como «poco legibles», mostrando solo el texto rescatable.
 </footer>
 
 <script>
@@ -742,9 +742,13 @@ async function ocrImage(source,label,fuenteMenor){
   for(var intento=0;intento<2;intento++){
     var worker=await getOcrWorker();
     try{
-      var res=await withWatchdog(worker.recognize(source),150000,60000,
+      // Se piden los bloques (palabras con su confianza) además del texto:
+      // la limpieza los usa para quitar palabras que el lector apenas
+      // adivinó en anexos con tablas, sellos o letra tenue.
+      var res=await withWatchdog(
+        worker.recognize(source,{},{blocks:true,text:true}),150000,60000,
         "El OCR tardó demasiado en esta página.");
-      return (res&&res.data&&res.data.text)||"";
+      return limpiarResultadoOcr(res&&res.data);
     }catch(e){
       if(e&&e.ocrTimeout){
         killOcrWorker(worker);
@@ -763,6 +767,290 @@ async function ocrImage(source,label,fuenteMenor){
   }
   throw new Error("El OCR tardó demasiado en esta página.");
 }
+/* ==== Limpieza del OCR ====
+   En anexos con tablas, líneas, sellos y letra tenue el lector adivina
+   y devuelve caracteres extraños («77» PLNCIPAL», «ly. 20635 mb»).
+   Esta limpieza trabaja en tres pasos, sin volver a leer la página:
+   1) quita palabras de muy baja confianza (si Tesseract la reporta),
+      salvo datos protegidos y palabras reales en español;
+   2) descarta líneas dominadas por símbolos o fragmentos sin sentido
+      y, en las líneas que quedan, retira los tokens basura sueltos;
+   3) si la página queda mayormente ilegible, se marca como tal y se
+      muestra solo el texto rescatable.
+   Se conservan siempre números con contexto, fechas, montos, folios,
+   CURP, RFC, clave de elector y palabras reales en español. */
+var OCR_DICT={};
+("el la los las un una unos unas de del al a ante bajo cabe con contra desde durante en entre hacia hasta mediante para por segun sin sobre tras y e o u ni que como cuando donde quien quienes cual cuales cuyo este esta estos estas ese esa esos esas aquel aquella esto eso ello ser es son era eran fue fueron sea sean estar esta estan estaba hay habia haber tiene tienen tener puede pueden debe deben deberan debera hacer hace hacen hecho decir dice dicho dar da dan dado ver ve ven ir va van venir viene saber sabe querer quiere poner pone salir sale llegar llega pasar pasa quedar queda seguir sigue encontrar encuentra llamar llama llevar lleva dejar deja tomar toma seguir " +
+"se su sus lo le les me te nos mi mis tu tus nuestro nuestra nuestros nuestras ya aun asi tan tanto tanta cuantos cuantas porque pues pero sino aunque mientras apenas casi justo luego despues antes ahora aqui ahi alli alla cerca lejos dentro fuera arriba abajo delante detras encima debajo enfrente alrededor junto frente instituto electoral " +
+"ano mes dia dias fecha vez veces hoy ayer manana siempre nunca tambien tampoco muy mas menos mucho mucha muchos muchas poco poca todo toda todos todas otro otra otros otras mismo misma cada cualquier alguno alguna algunos algunas ninguno ninguna primero primera segundo segunda tercero tercera cuarto cuarta quinto quinta sexto sexta septimo septima octavo octava noveno novena decimo decima uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa cien ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos mil millon millones pesos peso centavos moneda nacional " +
+"enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre lunes martes miercoles jueves viernes sabado domingo " +
+"nombre nombres apellido apellidos domicilio domicilios calle avenida boulevard calzada privada andador carretera camino colonia fraccionamiento barrio centro ciudad puerto municipio estado republica mexicana mexicano mexicana pais codigo postal numero numeros letra letras manzana lote lotes superficie metros metro cuadrado cuadrados hectareas colinda colindancia colindancias norte sur oriente poniente este oeste frente fondo lado lados medida medidas " +
+"escritura escrituras notario notaria notarial fedatario publico publica protocolo instrumento folio folios registro propiedad inmueble inmuebles predio predios vivienda casa departamento local bodega terreno terrenos edificio construccion habitacion habitaciones " +
+"contrato contratos convenio convenios clausula clausulas compraventa venta compra vendedor vendedora comprador compradora donacion donante donatario hipoteca hipotecas gravamen gravamenes embargo embargos adeudo adeudos predial agua luz energia electrica servicios servicio " +
+"arrendamiento arrendador arrendadora arrendatario arrendataria inquilino inquilina renta rentas deposito depositos garantia garantias fiador fiadora aval avales obligado solidaria solidario vigencia vigencias plazo plazos termino terminos inicio inicia terminacion termina concluye duracion renovacion prorroga rescision subarrendamiento cesion entrega entregas devolucion desocupar llaves llave uso destino giro comercial habitacional inventario estado condiciones reparacion reparaciones mantenimiento modificaciones prohibido prohibida prohibiciones obligaciones obligacion derechos derecho " +
+"precio precios total totales importe importes cantidad cantidades suma sumas anticipo anticipos enganche saldo saldos pago pagos mensual mensualidad mensualidades parcialidad parcialidades contado credito creditos financiamiento banco bancos institucion instituciones honorarios impuesto impuestos adquisicion renta isai isr iva avaluo avaluos inscripcion inscripciones gasto gastos cuenta tesoreria municipal hacienda catastro delegacion oficina oficinas tramite tramites solicitud solicitudes observacion observaciones seguimiento documento documentos requerido requeridos dato datos operacion operaciones copia copias original originales anexo anexos hoja hojas pagina paginas " +
+"parte partes comparece comparecen compareciente comparecientes declara declaran declaracion otorga otorgan otorgamiento poder poderes apoderado apoderada representante representacion personalidad facultad facultades dominio administracion pleitos cobranzas vigente vigentes revocado revocada acta constitutiva empresa empresas sociedad sociedades conyugal separacion bienes regimen matrimonial patrimonial estado civil soltero soltera casado casada divorciado divorciada viudo viuda ocupacion ocupaciones mayor edad menor " +
+"identifica identificacion credencial votar elector clave claves curp rfc ine ife constancia situacion fiscal nacimiento nacido nacida sexo hombre mujer masculino femenino " +
+"firma firman firmado firmada rubrica huella sello sellos autorizo autoriza doy fe ante mi testigo testigos lugar lugares ciudad firma " +
+"penalizacion penalizaciones pena convencional incumplimiento rescision terminacion anticipada entrega posesion fecha fechas plazo entrega " +
+"principal principales general generales especial especiales particular particulares correspondiente correspondientes respectivo respectiva respectivos respectivas anterior anteriores siguiente siguientes mismo misma presente presentes dicho dicha dichos dichas referido referida mencionados mencionada citado citada " +
+"forma formas completa completo completas completos total totales parcial parciales mensual mensuales anual anuales diario diaria " +
+"efectuar efectua efectuara realizar realiza realizara llevar cabo celebrar celebra celebrara pactar pacta pactado acordar acuerda acuerdo acuerdos convenir conviene convenido obligar obliga obligan comprometer compromete compromiso compromisos " +
+"veracruz xalapa jalapa cordoba orizaba coatzacoalcos minatitlan tuxpan poza rica boca rio alvarado medellin jamapa " +
+"garcia hernandez lopez martinez gonzalez perez rodriguez sanchez ramirez torres flores rivera gomez diaz cruz morales reyes ortiz gutierrez chavez ruiz mendoza aguilar herrera medina castro rojas guerrero ortega delgado vega ortiz nunez mendez chavez guerrero rojas " +
+"maria jose juan antonio francisco guadalupe alejandro fernando fernanda carlos luis miguel angel jesus manuel roberto jorge ricardo eduardo raul sergio alberto arturo hector oscar ruben enrique gerardo alfredo armando salvador ignacio jaime francisca patricia leticia veronica alejandra claudia monica adriana silvia beatriz rosario dolores concepcion teresa ana luz mar sol paz rey eva " +
+"inscripcion transcripcion construccion instruccion destruccion abstracto instrumento instrumentos administracion constancia constancias certificado certificados libertad certificado " +
+"complementan complementa complementaran deberan debera podra podran tendra tendran hara haran dira diran vendra vendran saldra pondra " +
+"requerido requerida requeridos requeridas necesario necesaria necesarios necesarias suficiente suficientes " +
+"oficina oficinas departamento departamentos seccion secciones area areas unidad unidades direccion direcciones subdireccion coordinacion jefatura " +
+"observaciones seguimiento tramite solicitud complementan datos inherentes operacion efectuar pago impuesto derechos tesoreria municipal oficina hacienda estado deberan indicar forma completa documentos requeridos"
+).split(/\s+/).forEach(function(w){ if(w) OCR_DICT[w]=1; });
+var OCR_ABREV={cp:1,mn:1,no:1,num:1,dr:1,dra:1,lic:1,sr:1,sra:1,sres:1,m2:1,km:1,ha:1,
+  ine:1,ife:1,rfc:1,curp:1,iva:1,isr:1,isai:1,spei:1,clabe:1,inpc:1,sa:1,cv:1,sc:1,ac:1,
+  etc:1,aprox:1,pag:1,art:1,fracc:1,col:1,av:1,blvd:1,calz:1,priv:1,int:1,ext:1,depto:1,
+  edo:1,mpio:1,mtro:1,mtra:1,ing:1,arq:1,gral:1,adm:1,admon:1};
+var OCR_ETIQUETA={folio:1,escritura:1,superficie:1,precio:1,renta:1,deposito:1,cp:1,curp:1,
+  rfc:1,clave:1,vigencia:1,pagina:1,lote:1,manzana:1,numero:1,no:1,total:1,monto:1,fecha:1,
+  importe:1,anticipo:1,saldo:1,predial:1,cuenta:1,serie:1,telefono:1,celular:1};
+function ocrNormPalabra(w){
+  return String(w||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9]/g,"");
+}
+function ocrNucleo(tok){
+  return String(tok||"").replace(/^[.,;:()\[\]{}"“”'«»¡!¿?]+/,"")
+    .replace(/[.,;:()\[\]{}"“”'«»¡!¿?]+$/,"");
+}
+function ocrEsCaos(tok){
+  var letras=String(tok||"").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,"");
+  if(letras.length<3) return false;
+  if(letras===letras.toUpperCase()||letras===letras.toLowerCase()) return false;
+  if(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+$/.test(letras)) return false;      // Capitalizada
+  if(/^(Mc|Mac)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+$/.test(letras)) return false;
+  return true;  // mezcla rara: mcuuENDOS, QubJa, CreEIS, LoS, QUe
+}
+function ocrPronunciable(norm){
+  // norm: solo letras minúsculas sin acentos, largo >= 4
+  if(!/^[a-z]+$/.test(norm)) return false;
+  var vocales=(norm.match(/[aeiou]/g)||[]).length;
+  if(!vocales) return false;
+  var ratio=vocales/norm.length;
+  if(ratio<0.2||ratio>0.72) return false;
+  if(/[^aeiou]{4,}/.test(norm)) return false;          // PLNCIPAL, CONRESMCMOLH
+  if(/^[^aeiou]{3}/.test(norm)) return false;          // arranque imposible en español
+  if(norm.length>=5&&/[^aeiou]{2}$/.test(norm)) return false; // cierre raro
+  if(/(.)\1\1/.test(norm)) return false;
+  return true;
+}
+function clasificaTokenOcr(tok){
+  var crudo=String(tok||"");
+  var nucleo=ocrNucleo(crudo);
+  var up=nucleo.toUpperCase();
+  var norm=ocrNormPalabra(nucleo);
+  var res={tok:crudo,nucleo:nucleo,norm:norm,tipo:"basura",fuerte:false,etiqueta:false};
+  if(!nucleo){ res.tipo="simbolo"; return res; }
+  if(/^_{3,}$/.test(nucleo)||/^\[\s*\]$/.test(crudo)){ res.tipo="dato"; return res; }
+  if(!/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(nucleo)){ res.tipo="simbolo"; return res; }
+  // Símbolo pegado al token (77», €, |): ruido de tabla/sello, no un dato.
+  // Se revisa el token crudo porque al pelar la puntuación «77»» parecería número.
+  if(/[€|~^`*#<>\\]/.test(crudo)||
+     (/[»«]/.test(crudo)&&!/^«[^»]+»[.,;:)]?$/.test(crudo))){
+    res.tipo="basura"; return res;
+  }
+  // Datos protegidos: nunca se descartan por ruido
+  if(/^[A-Z][AEIOUX][A-Z]{2}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(up)||       // CURP
+     /^(?:[A-ZÑ&]{4}|[A-ZÑ&]{3})\d{6}[A-Z0-9]{3}$/.test(up)||              // RFC
+     /^[A-Z]{6}\d{8}[HM]\d{3}$/.test(up)||                                 // clave de elector
+     /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(nucleo)||                            // correo
+     /^\$\s?[\d][\d.,]*$/.test(nucleo)||                                   // monto
+     /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(nucleo)){                   // fecha
+    res.tipo="dato"; res.fuerte=true; return res;
+  }
+  if(/^\d+(?:[.,:\/-]\d+)*%?$/.test(nucleo)){ res.tipo="dato"; return res; } // número, %, C.P., folio
+  if(/^[A-Z0-9]{8,}$/.test(up)&&/\d/.test(up)&&/[A-Z]/.test(up)){
+    res.tipo="dato"; res.fuerte=true; return res;  // folio/serie alfanumérico
+  }
+  if(OCR_ABREV[norm]){ res.tipo="dict"; res.etiqueta=!!OCR_ETIQUETA[norm]; return res; }
+  if(/^(?:II|III|IV|VI{0,3}|IX|X{1,3}|XI{0,3}|XV)$/.test(up)){ res.tipo="dato"; return res; }
+  if(OCR_DICT[norm]){ res.tipo="dict"; res.etiqueta=!!OCR_ETIQUETA[norm]; return res; }
+  // Palabra con guion: vale si sus partes son reales (compra-venta)
+  if(nucleo.indexOf("-")>0){
+    var partes=nucleo.split("-").map(ocrNormPalabra).filter(Boolean);
+    if(partes.length>1&&partes.every(function(p){
+      return OCR_DICT[p]||(p.length>=4&&ocrPronunciable(p));
+    })){ res.tipo="plausible"; return res; }
+  }
+  if(/[€»«|~^`*#@<>\\]/.test(nucleo)||/[A-Za-zÁÉÍÓÚÑáéíóúñ]\.[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(nucleo)){
+    res.tipo="basura"; return res;  // 77», aatos.oevmmna, símbolos de sello/tabla
+  }
+  if(ocrEsCaos(nucleo)){ res.tipo="basura"; return res; }
+  if(norm.length<=3){ res.tipo="basura"; return res; }  // tos, lub, cua, NY, DTO…
+  if(ocrPronunciable(norm)){ res.tipo="plausible"; return res; }
+  res.tipo="basura"; return res;
+}
+function tokenBasuraFuerte(c,anterior,siguiente){
+  // Vocal acentuada suelta («VALOR ó»): solo vale entre números («10 ó 20»)
+  if(/^[áéíóú]$/i.test(c.nucleo))
+    return !(anterior&&anterior.tipo==="dato"&&siguiente&&siguiente.tipo==="dato");
+  if(c.tipo==="dato"||c.tipo==="dict") return false;
+  if(c.tipo==="simbolo") return !/^_{3,}$/.test(c.tok)&&!/^\[\s*\]$/.test(c.tok);
+  var nucleo=c.nucleo, norm=c.norm;
+  if(/^[A-ZÁÉÍÓÚÑ]\.$/.test(c.tok)) return false;              // inicial: «P.»
+  if(/^[A-ZÁÉÍÓÚÑ]$/.test(nucleo)&&anterior&&siguiente&&
+     (anterior.tipo==="dict"||anterior.tipo==="plausible")&&
+     (siguiente.tipo==="dict"||siguiente.tipo==="plausible")) return false; // inicial entre nombres
+  if(ocrEsCaos(nucleo)) return true;
+  if(/[€»«|~^`*#@<>\\]/.test(nucleo)) return true;
+  if(/[A-Za-zÁÉÍÓÚÑáéíóúñ]\.[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(nucleo)&&!/^(?:[A-Z]\.)+$/.test(nucleo)) return true;
+  if(norm.length<=2) return true;                              // OE, NH, UU, PL…
+  if(norm.length===3){
+    // Nombre corto capitalizado con vocal se respeta; fragmento en minúscula no
+    return !(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2}$/.test(nucleo)&&/[aeiouáéíóú]/i.test(nucleo));
+  }
+  if(!/[aeiou]/.test(norm)) return true;
+  if(/[^aeiou]{5,}/.test(norm)) return true;
+  if(norm.length>=9&&/[^aeiou]{4,}/.test(norm)) return true;
+  if(/(.)\1\1\1/.test(nucleo)) return true;
+  return false;  // desconocida pero pronunciable: puede ser nombre o mala lectura interpretable
+}
+function lineaOcrSeConserva(clasif){
+  var P=0,D=0,B=0,dict=0,fuerte=0,etiqueta=0,caos=0,alfa=0,pLargo=0;
+  clasif.forEach(function(c){
+    if(c.tipo==="dict"){ P++; dict++; if(c.norm.length>=3) pLargo++; }
+    else if(c.tipo==="plausible"){ P++; if(c.norm.length>=4) pLargo++; }
+    else if(c.tipo==="dato"){ D++; if(c.fuerte) fuerte++; }
+    else B++;
+    if(c.etiqueta) etiqueta++;
+    if(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(c.nucleo)){ alfa++; if(ocrEsCaos(c.nucleo)) caos++; }
+  });
+  var n=clasif.length;
+  if(!n) return false;
+  if(fuerte&&P>=1) return true;                    // CURP/monto/fecha con contexto
+  if(n===1){
+    var c=clasif[0];
+    return !!fuerte||(c.tipo==="dict"&&c.norm.length>=4)||
+           (c.tipo==="plausible"&&c.norm.length>=7);
+  }
+  if(n===2){
+    if(P===2&&(dict>=1||Math.max(clasif[0].norm.length,clasif[1].norm.length)>=6)) return true;
+    if(P===1&&D===1&&etiqueta>=1) return true;     // Folio 045678 · C.P. 91700
+    if(fuerte&&P>=1) return true;
+    return false;                                  // 6 UNO · Lan 6 · N ES
+  }
+  // Línea con la caja de las letras revuelta: adivinanza del lector
+  if(alfa>=4&&caos/alfa>=0.3&&dict/Math.max(1,alfa)<0.5&&!fuerte) return false;
+  if(P>=2&&P/(P+B)>=0.45){
+    if(!pLargo&&!fuerte) return false;             // puras palabritas sueltas: «7 A O a»
+    if(B>=4&&dict/Math.max(1,alfa)<0.6&&!fuerte) return false; // puros fragmentos cortos
+    return true;
+  }
+  if(P>=1&&D>=2&&B<=1&&dict>=1&&pLargo>=1) return true; // fila de tabla con datos
+  if(fuerte&&B<=2) return true;
+  return false;
+}
+function reconstruyeLineaOcr(clasif){
+  var toks=[];
+  clasif.forEach(function(c,i){
+    // Número suelto al inicio seguido de símbolo («4 = EFECTUAR…»): ruido
+    if(i===0&&c.tipo==="dato"&&/^\d{1,2}$/.test(c.nucleo)&&
+       clasif[1]&&clasif[1].tipo==="simbolo") return;
+    if(tokenBasuraFuerte(c,clasif[i-1],clasif[i+1])) return;
+    toks.push(c.tok);
+  });
+  var s=toks.join(" ")
+    .replace(/\s+([,.;:%\)\]])/g,"$1")
+    .replace(/([\(\[])\s+/g,"$1")
+    .replace(/\s{2,}/g," ")
+    .replace(/^[\s,.;:—–-]+/,"").replace(/[\s—–-]+$/,"")
+    .trim();
+  return s;
+}
+function limpiarLineasOcr(lineasCrudas,preOmitidas,palabrasBajaConfianza){
+  var conservadas=[],omitidas=preOmitidas||0,total=preOmitidas||0;
+  var charsOriginal=0,charsConservados=0;
+  (lineasCrudas||[]).forEach(function(linea){
+    var limpia=String(linea||"").replace(/\s+/g," ").trim();
+    if(!limpia) return;
+    total++;
+    charsOriginal+=limpia.replace(/\s/g,"").length;
+    var clasif=limpia.split(" ").map(clasificaTokenOcr);
+    // Línea dominada por símbolos (rayas de tabla, sellos): fuera,
+    // salvo que traiga un dato protegido con contexto.
+    var simbolos=(limpia.match(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9\s]/g)||[]).length;
+    var sinEspacios=limpia.replace(/\s/g,"").length;
+    var tieneFuerte=clasif.some(function(c){return c.fuerte;});
+    var tieneDict=clasif.some(function(c){return c.tipo==="dict";});
+    if(sinEspacios&&simbolos/sinEspacios>0.4&&!(tieneFuerte&&tieneDict)){
+      omitidas++; return;
+    }
+    if(!lineaOcrSeConserva(clasif)){ omitidas++; return; }
+    var reconstruida=reconstruyeLineaOcr(clasif);
+    if(!reconstruida){ omitidas++; return; }
+    conservadas.push(reconstruida);
+    charsConservados+=reconstruida.replace(/\s/g,"").length;
+  });
+  var texto=conservadas.join("\n");
+  var ratio=charsOriginal?charsConservados/charsOriginal:0;
+  var ilegible=total>0&&(!texto||(total>=3&&ratio<0.35));
+  var parcial=!ilegible&&omitidas>=3&&total>0&&omitidas/total>=0.25;
+  return {texto:texto,omitidas:omitidas,totalLineas:total,
+    palabrasBajaConfianza:palabrasBajaConfianza||0,
+    ilegible:ilegible,parcial:parcial};
+}
+function limpiarResultadoOcr(data){
+  data=data||{};
+  var lineas=null,preOmitidas=0,bajaConfianza=0;
+  // Palabras con confianza (bloques de Tesseract): se quitan las que el
+  // lector apenas adivinó, salvo datos protegidos y español real.
+  if(data.blocks&&data.blocks.length){
+    lineas=[];
+    data.blocks.forEach(function(bloque){
+      (bloque.paragraphs||[]).forEach(function(parrafo){
+        (parrafo.lines||[]).forEach(function(linea){
+          var palabras=linea.words||[];
+          if(!palabras.length) return;
+          var clasif=palabras.map(function(w){ return clasificaTokenOcr(w.text||""); });
+          var tieneProtegido=clasif.some(function(c){
+            return c.tipo==="dato"||c.tipo==="dict";
+          });
+          if(typeof linea.confidence==="number"&&linea.confidence<20&&!tieneProtegido){
+            preOmitidas++; return;
+          }
+          var quedan=[];
+          palabras.forEach(function(w,i){
+            var conf=(typeof w.confidence==="number")?w.confidence:100;
+            var c=clasif[i];
+            var protegido=c.tipo==="dato"||c.tipo==="dict";
+            if(!protegido&&((conf<30)||(conf<50&&c.tipo==="basura"))){
+              bajaConfianza++; return;
+            }
+            quedan.push(w.text);
+          });
+          if(quedan.length) lineas.push(quedan.join(" "));
+          else preOmitidas++;
+        });
+      });
+    });
+    if(!lineas.length) lineas=null;  // sin estructura útil: se usa el texto
+  }
+  if(!lineas) lineas=String(data.text||"").split(/\r?\n/);
+  return limpiarLineasOcr(lineas,preOmitidas,bajaConfianza);
+}
+function avisoLimpiezaOcr(lim,etiqueta){
+  // etiqueta: «Página 17» o «Imagen». Sin palabras que activen puntos
+  // de la revisión; además el análisis retira estos avisos del texto.
+  if(lim.ilegible&&!lim.texto)
+    return "["+etiqueta+" poco legible: no se rescató texto confiable "+
+      "(anexo con tablas o letra tenue). Revisa esta parte en el documento original.]";
+  if(lim.ilegible)
+    return "["+etiqueta+" poco legible: se omitieron "+lim.omitidas+" de "+
+      lim.totalLineas+" líneas de ruido y se muestra solo el texto rescatable.]";
+  if(lim.parcial)
+    return "["+etiqueta+": se omitieron "+lim.omitidas+" de "+lim.totalLineas+
+      " líneas ilegibles (anexo con tablas o letra tenue); se muestra el texto rescatable.]";
+  return "";
+}
+/* ==== Fin limpieza OCR ==== */
+
 /* ---------- Preparación de imagen para OCR ----------
    Tope de tamaño real y escala de grises: una foto de celular de
    4000 px o una página escaneada en formato grande hacían que el OCR
@@ -878,12 +1166,17 @@ async function extractPdf(file,doc,gen){
             "No se pudo dibujar la página "+p+" del PDF para el OCR.");
           grisCanvas(canvas);
           var blob=await canvasBlob(canvas);
-          txt=await ocrImage(blob,"página "+p+" de "+pdf.numPages,function(){
+          var lim=await ocrImage(blob,"página "+p+" de "+pdf.numPages,function(){
             return canvasReducido(canvas,1000);
           });
-          if(!txt || txt.trim().length<10){
+          doc.ocrLineasOmitidas=(doc.ocrLineasOmitidas||0)+lim.omitidas;
+          if(lim.ilegible) doc.ocrIlegibles=(doc.ocrIlegibles||0)+1;
+          var aviso=avisoLimpiezaOcr(lim,"Página "+p);
+          if(!lim.texto || lim.texto.trim().length<10){
             doc.ocrVacias=(doc.ocrVacias||0)+1;
-            txt="[Página "+p+": el OCR no encontró texto legible. Revisa que el escaneo sea nítido y esté derecho.]";
+            txt=aviso||("[Página "+p+": el OCR no encontró texto legible. Revisa que el escaneo sea nítido y esté derecho.]");
+          }else{
+            txt=(aviso?aviso+"\n":"")+lim.texto;
           }
         }catch(e){
           if(gen!==sessionGen) throw {cancelled:true};
@@ -956,11 +1249,15 @@ async function addFiles(fileList){
           // La foto se reduce antes del OCR: a tamaño completo de celular
           // (3000–4000 px) la lectura tardaba minutos o se colgaba.
           var prep=await prepararImagen(file).catch(function(){ return null; });
-          doc.text=prep ?
+          var limImg=prep ?
             await ocrImage(prep.blob,file.name,function(){
               return canvasReducido(prep.canvas,1000);
             }) :
             await ocrImage(file,file.name,null);
+          doc.ocrLineasOmitidas=(doc.ocrLineasOmitidas||0)+limImg.omitidas;
+          if(limImg.ilegible) doc.ocrIlegibles=(doc.ocrIlegibles||0)+1;
+          var avisoImg=avisoLimpiezaOcr(limImg,"Imagen");
+          doc.text=(avisoImg?avisoImg+"\n":"")+limImg.texto;
         }
         else if(kind==="TXT"){ doc.text=await file.text(); }
         else throw new Error("Formato no soportado. Usa PDF, Word .docx, imagen JPG/PNG o TXT.");
@@ -973,7 +1270,9 @@ async function addFiles(fileList){
         doc.status="Listo · "+(doc.pages?doc.pages+" pág. · ":"")+
           textoUtil.split(/\s+/).length.toLocaleString("es-MX")+" palabras"+
           (doc.ocrVacias?" · "+doc.ocrVacias+" pág. sin texto legible":"")+
-          (doc.ocrFallidas?" · "+doc.ocrFallidas+" pág. no se pudo leer con OCR":"");
+          (doc.ocrFallidas?" · "+doc.ocrFallidas+" pág. no se pudo leer con OCR":"")+
+          (doc.ocrIlegibles?" · "+doc.ocrIlegibles+" pág. poco legible(s), ruido OCR omitido":
+            (doc.ocrLineasOmitidas>=3?" · "+doc.ocrLineasOmitidas+" líneas de ruido OCR omitidas":""));
         if(!activeTab) activeTab=doc.id;
         setUploadStatus("ok","<b>«"+esc(file.name)+"» leído:</b> "+
           textoUtil.split(/\s+/).length.toLocaleString("es-MX")+
@@ -1579,12 +1878,22 @@ function pctSeccion(sec){
 function analyze(){
   var activos=docs.filter(function(d){return d.text && d.text.trim().length>20;});
   if(!activos.length){ showEmpty(); return; }
-  var text=activos.map(function(d){return d.text;}).join("\n\n");
+  // Los avisos de limpieza/error del OCR se ven en el texto extraído,
+  // pero no deben contar como evidencia en el cotejo.
+  var text=activos.map(function(d){
+    return d.text.replace(/^\[(?:Página|Imagen)[^\]]*\]$/gm,"");
+  }).join("\n\n");
   var data=extractData(text);
   var ref=getRef();
   var rows=cotejoRows(text,data,ref);
   var secciones=buildChecks(text,data);
   var alerts=crossAlerts(text,data,ref);
+  var pagIlegibles=activos.reduce(function(s,d){return s+(d.ocrIlegibles||0);},0);
+  var lineasOmitidas=activos.reduce(function(s,d){return s+(d.ocrLineasOmitidas||0);},0);
+  if(pagIlegibles)
+    alerts.push({t:"warn",txt:"<b>"+pagIlegibles+" página(s) poco legible(s)</b> (anexos con tablas o letra tenue): se omitió el ruido del OCR y se muestra solo el texto rescatable. Confirma esos anexos contra el documento original."});
+  else if(lineasOmitidas>=5)
+    alerts.push({t:"info",txt:"Se omitieron <b>"+lineasOmitidas+" líneas de ruido del OCR</b> (tablas, anexos o letra tenue); el texto mostrado y cotejado es el rescatable."});
   lastAnalysis={text:text,data:data,ref:ref,rows:rows,secciones:secciones,alerts:alerts,activos:activos};
   renderResults();
 }
