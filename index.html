@@ -1,0 +1,1946 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Revisor Notarial — OCR y cotejo de documentos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8ecf1; --panel:#ffffff; --panel2:#f2f5f8; --ink:#16233a; --muted:#5b6b82;
+  --navy:#102a4c; --navy2:#0b1e38; --gold:#b3862c; --gold-soft:#f3e8cf;
+  --line:#d3dbe6; --ok:#177245; --ok-bg:#e2f2e8; --warn:#9a6206; --warn-bg:#fdf0d3;
+  --bad:#b3261e; --bad-bg:#fbe7e5; --info:#175a8a; --info-bg:#e1eef8;
+  --radius:14px; --shadow:0 10px 28px rgba(16,42,76,.10);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0a1220; --panel:#121f33; --panel2:#0e1a2c; --ink:#e7edf6; --muted:#9fb0c6;
+    --navy:#0d213f; --navy2:#081831; --gold:#d3a94f; --gold-soft:#2c2512;
+    --line:#27395a; --ok:#5cc98d; --ok-bg:#123324; --warn:#eec25e; --warn-bg:#38300f;
+    --bad:#ff9a94; --bad-bg:#3d1a18; --info:#7fc0ee; --info-bg:#122e47;
+    --shadow:0 10px 28px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:40px;cursor:pointer}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;margin:0;line-height:1.15}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+/* ---------- Cabecera ---------- */
+header.top{background:linear-gradient(135deg,var(--navy2),var(--navy) 60%,#173a66);color:#fff;
+  border-bottom:3px solid var(--gold)}
+.top-in{max-width:1280px;margin:0 auto;padding:26px 20px 22px;display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.seal{flex:0 0 auto;width:62px;height:62px;border:2px solid var(--gold);border-radius:50%;
+  display:grid;place-items:center;color:var(--gold)}
+.top h1{font-size:clamp(28px,4.5vw,42px);letter-spacing:.2px}
+.top p{margin:6px 0 0;color:#c8d6ea;max-width:720px;font-size:15.5px;line-height:1.5}
+.steps{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:7px 13px 7px 8px;font-size:13px;font-weight:600}
+.step b{width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1a1405;display:grid;place-items:center;font-size:12.5px}
+
+/* ---------- Layout ---------- */
+.wrap{max-width:1280px;margin:0 auto;padding:20px;display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+@media(max-width:960px){.wrap{grid-template-columns:1fr;padding:14px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.panel h2{font-size:21px;display:flex;align-items:center;gap:10px}
+.panel h2 .num{font-family:"IBM Plex Sans";font-size:12.5px;font-weight:700;background:var(--navy);color:#fff;
+  width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
+@media(prefers-color-scheme:dark){.panel h2 .num{background:var(--gold);color:#1a1405}}
+.panel .sub{color:var(--muted);font-size:14px;line-height:1.55;margin:8px 0 16px}
+
+/* ---------- Subida ---------- */
+.drop{border:2px dashed var(--line);border-radius:12px;padding:26px 16px;text-align:center;background:var(--panel2);
+  transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--gold);background:var(--gold-soft)}
+.drop svg{color:var(--gold)}
+.drop p{margin:8px 0 2px;font-weight:600}
+.drop small{color:var(--muted);line-height:1.5;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);padding:10px 16px;font-weight:600;font-size:14.5px;text-decoration:none}
+.btn:hover{border-color:var(--gold)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.reset{border-color:var(--bad);color:var(--bad);background:transparent}
+.btn.reset:hover{background:var(--bad-bg);border-color:var(--bad)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.panel-head .btn{flex:0 0 auto}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btnrow .btn{flex:1 1 auto}
+.privacy{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.5;margin-top:14px}
+.privacy svg{flex:0 0 auto;margin-top:1px;color:var(--ok)}
+.filelist{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.file{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+.file .tag{font-family:"IBM Plex Mono";font-size:11px;font-weight:600;background:var(--navy);color:#fff;
+  border-radius:6px;padding:3px 7px;flex:0 0 auto}
+@media(prefers-color-scheme:dark){.file .tag{background:var(--gold);color:#1a1405}}
+.file .meta{min-width:0;flex:1}
+.file .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .st{font-size:12.5px;color:var(--muted)}
+.file .st.err{color:var(--bad);font-weight:600}
+.file .st.ok{color:var(--ok);font-weight:600}
+.file button{border:none;background:none;color:var(--muted);font-size:18px;padding:6px 8px;min-width:36px}
+.progress{height:8px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:14px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}
+.progress-label{font-size:13px;color:var(--muted);margin-top:6px;display:none}
+.progress-label.on{display:block}
+.btn.big{width:100%;min-height:54px;font-size:17px;border-radius:12px}
+.btn.notready{opacity:.85}
+.btn.big.busy::before{content:"";width:18px;height:18px;flex:0 0 auto;border-radius:50%;border:3px solid rgba(26,20,5,.25);border-top-color:#1a1405;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.btn.big.busy::before{animation:none}}
+.file button.retry{border:1px solid var(--gold);border-radius:8px;color:var(--ink);font-size:13px;font-weight:700;padding:7px 11px;flex:0 0 auto}
+.analyze-wrap{margin-top:16px}
+.analyze-hint{color:var(--muted);font-size:13px;line-height:1.55;margin:8px 2px 0}
+.upload-status{display:none;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.55;margin-top:14px}
+.upload-status.on{display:block}
+.upload-status.info{background:var(--info-bg)}
+.upload-status.ok{background:var(--ok-bg)}
+.upload-status.err{background:var(--bad-bg)}
+.upload-status.warn{background:var(--warn-bg)}
+textarea.paste{width:100%;min-height:110px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+  padding:12px;resize:vertical;line-height:1.5}
+details.pastebox{margin-top:16px}
+details.pastebox summary{cursor:pointer;font-weight:600;font-size:14.5px;padding:8px 0;min-height:36px}
+
+/* ---------- Referencia ---------- */
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.field label span{color:var(--muted);font-weight:400}
+.field input{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);
+  padding:9px 12px}
+.field input:focus,textarea.paste:focus{outline:2px solid var(--gold);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+
+/* ---------- Resultados ---------- */
+.empty{border:1.5px dashed var(--line);border-radius:12px;padding:38px 22px;text-align:center;color:var(--muted);line-height:1.6}
+.empty h3{color:var(--ink);font-size:20px;margin-bottom:8px}
+.scorebar{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+@media(max-width:560px){.scorebar{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.ring{position:relative;width:118px;height:118px}
+.ring svg{transform:rotate(-90deg)}
+.ring .val{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .val b{font-size:30px;line-height:1}
+.ring .val span{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.06em}
+.verdict{font-family:"Source Serif 4",serif;font-size:22px;font-weight:700}
+.counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.info{background:var(--info-bg);color:var(--info)}
+.alerts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.alert{display:flex;gap:10px;border-radius:10px;padding:11px 13px;font-size:14px;line-height:1.5;align-items:flex-start}
+.alert.bad{background:var(--bad-bg)} .alert.warn{background:var(--warn-bg)} .alert.ok{background:var(--ok-bg)} .alert.info{background:var(--info-bg)}
+.alert b{flex:0 0 auto}
+h3.sect{font-size:19px;margin:26px 0 4px;padding-top:20px;border-top:1px solid var(--line)}
+h3.sect:first-of-type{border-top:none;padding-top:0}
+.sect-sub{color:var(--muted);font-size:13.5px;margin:0 0 14px;line-height:1.55}
+
+/* Tabla cotejo */
+.tablewrap{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;background:var(--panel2);padding:10px 12px;font-size:12.5px;letter-spacing:.04em;color:var(--muted)}
+td{padding:11px 12px;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}
+td .mono{word-break:break-all}
+@media(max-width:640px){
+  table,thead,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tr{border-top:1px solid var(--line);padding:8px 0}
+  tr:first-child{border-top:none}
+  td{border-top:none;padding:4px 12px}
+  td::before{content:attr(data-l);display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);text-transform:uppercase}
+}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.bad{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.info{background:var(--info-bg);color:var(--info)}
+
+/* Datos extraídos */
+.datagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.datacard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel2)}
+.datacard h4{margin:0 0 8px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.datacard .item{padding:7px 0;border-top:1px dashed var(--line);font-size:14px;line-height:1.5}
+.datacard .item:first-of-type{border-top:none}
+.datacard .none{color:var(--muted);font-size:13.5px}
+.datacard small{color:var(--muted);display:block}
+
+/* Checklist de secciones */
+.rev{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.rev-head{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--panel2);flex-wrap:wrap}
+.rev-head h4{margin:0;font-family:"Source Serif 4",serif;font-size:17.5px;flex:1;min-width:180px}
+.meter{width:130px;height:9px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--gold)}
+.rev-head .pct{font-weight:700;font-size:14px;min-width:44px;text-align:right}
+.check{display:grid;grid-template-columns:30px 1fr auto;gap:10px;padding:13px 16px;border-top:1px solid var(--line);align-items:start}
+@media(max-width:640px){.check{grid-template-columns:30px 1fr}.check .acts{grid-column:2}}
+.check .ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;margin-top:1px}
+.ico.ok{background:var(--ok-bg);color:var(--ok)} .ico.warn{background:var(--warn-bg);color:var(--warn)}
+.ico.bad{background:var(--bad-bg);color:var(--bad)} .ico.na{background:var(--panel2);color:var(--muted)}
+.check .t{font-weight:600;font-size:14.5px;line-height:1.4}
+.check .d{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:2px}
+.check .ev{margin-top:7px;font-size:13px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;line-height:1.55;color:var(--muted)}
+.check .ev b{color:var(--ink)}
+.acts{display:flex;gap:5px}
+.acts button{min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);
+  font-size:12.5px;font-weight:600;color:var(--muted)}
+.acts button.sel-ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.acts button.sel-obs{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.acts button.sel-na{background:var(--panel2);color:var(--ink);border-color:var(--muted)}
+
+/* Texto extraído */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13.5px;max-width:100%}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media(prefers-color-scheme:dark){.tabs button.on{background:var(--gold);color:#1a1405;border-color:var(--gold)}}
+.searchrow{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.searchrow input{flex:1;min-width:180px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:9px 12px}
+.docview{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:16px;max-height:460px;overflow:auto;
+  white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.7}
+.docview mark{background:var(--gold-soft);color:inherit;outline:1px solid var(--gold);border-radius:2px}
+footer{max-width:1280px;margin:0 auto;padding:4px 20px 34px;color:var(--muted);font-size:13px;line-height:1.65}
+.hidden{display:none!important}
+@media print{
+  header.top,.col-left,.btnrow,.acts,.searchrow,.tabs,.panel-head .btn{display:none!important}
+  .wrap{grid-template-columns:1fr}
+  body{background:#fff}
+  .docview{max-height:none;overflow:visible}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="seal" aria-hidden="true">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="M5 21h14"/><path d="M12 6v12"/><path d="M12 6 5 8l7-2 7 2-7-2z"/><path d="M5 8l-2.2 5a3.4 3.4 0 0 0 4.4 0L5 8z"/><path d="M19 8l-2.2 5a3.4 3.4 0 0 0 4.4 0L19 8z"/></svg>
+    </div>
+    <div>
+      <h1>Revisor Notarial</h1>
+      <p>Sube el contrato o escritura en Word, PDF o imagen escaneada. El lector OCR extrae el texto, coteja INE, CURP, RFC y C.P., y revisa partes, objeto, precio y formalidades antes de firmar.</p>
+    </div>
+    <nav class="steps" aria-label="Pasos">
+      <span class="step"><b>1</b> Sube</span>
+      <span class="step"><b>2</b> Coteja</span>
+      <span class="step"><b>3</b> Revisa</span>
+      <span class="step"><b>4</b> Reporte</span>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Columna izquierda -->
+  <div class="col col-left">
+    <section class="panel" aria-labelledby="h-subir">
+      <h2 id="h-subir"><span class="num">1</span> Documentos a revisar</h2>
+      <p class="sub">Puedes subir varios a la vez: por ejemplo la escritura, la INE escaneada y la constancia de CURP. El cotejo cruza los datos entre todos.</p>
+
+      <div class="drop" id="drop">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+        <p>Arrastra tus archivos aquí</p>
+        <small>PDF · Word (.docx) · Imagen JPG/PNG para OCR · TXT<br>Máximo recomendado: 25 MB por archivo</small>
+        <div class="btnrow">
+          <button class="btn primary" id="btnPick" type="button">Seleccionar archivos</button>
+        </div>
+        <input type="file" id="fileInput" class="hidden" multiple
+          accept=".pdf,.docx,.doc,.txt,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*">
+      </div>
+
+      <div class="analyze-wrap">
+        <button class="btn gold big js-analyze" id="btnAnalyzeMain" type="button">Analizar documento</button>
+        <p class="analyze-hint" id="analyzeHint">Primero sube el archivo con «Seleccionar archivos». Si el PDF es escaneado, el OCR lo lee página por página y este botón te va mostrando el avance; al terminar, el análisis se hace solo.</p>
+      </div>
+      <div class="progress" id="progress"><i id="progressBar"></i></div>
+      <div class="progress-label" id="progressLabel" role="status"></div>
+      <div class="filelist" id="fileList"></div>
+      <div class="upload-status" id="uploadStatus" role="status" aria-live="polite"></div>
+
+      <details class="pastebox">
+        <summary>¿No tienes el archivo? Pega el texto</summary>
+        <textarea class="paste" id="pasteText" placeholder="Pega aquí el texto del contrato, la escritura o los datos de la INE…"></textarea>
+        <div class="btnrow">
+          <button class="btn" id="btnPaste" type="button">Analizar texto pegado</button>
+        </div>
+      </details>
+
+      <div class="btnrow">
+        <button class="btn gold" id="btnDemo" type="button">Probar con documento de ejemplo</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn reset js-reset" type="button" title="Borra los documentos, la referencia y el resultado para empezar de cero"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg> Reiniciar para un nuevo cotejo</button>
+      </div>
+      <p class="privacy">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Los archivos se procesan <b>en este navegador</b>: no se suben a ningún servidor ni se guardan. Al cerrar la página, todo se borra.</span>
+      </p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-ref">
+      <h2 id="h-ref"><span class="num">2</span> Datos de referencia (INE)</h2>
+      <p class="sub">Captura los datos tal como aparecen en la credencial para votar de la parte principal. Se comparan contra lo que diga el documento, letra por letra.</p>
+      <div class="field">
+        <label for="refNombre">Nombre completo <span>(como en la INE)</span></label>
+        <input id="refNombre" type="text" placeholder="Ej. María Fernanda Torres Vega" autocomplete="off">
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="refCurp">CURP</label>
+          <input id="refCurp" class="mono" type="text" maxlength="18" placeholder="18 caracteres" autocomplete="off" style="text-transform:uppercase">
+        </div>
+        <div class="field">
+          <label for="refRfc">RFC</label>
+          <input id="refRfc" class="mono" type="text" maxlength="13" placeholder="12 o 13 caracteres" autocomplete="off" style="text-transform:uppercase">
+        </div>
+        <div class="field">
+          <label for="refCp">Código postal <span>(domicilio INE)</span></label>
+          <input id="refCp" class="mono" type="text" maxlength="5" inputmode="numeric" placeholder="5 dígitos" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="refClave">Clave de elector</label>
+          <input id="refClave" class="mono" type="text" maxlength="18" placeholder="18 caracteres" autocomplete="off" style="text-transform:uppercase">
+        </div>
+      </div>
+      <div class="field">
+        <label for="refFecha">Fecha de nacimiento <span>(opcional)</span></label>
+        <input id="refFecha" type="date">
+      </div>
+      <div class="btnrow">
+        <button class="btn primary js-analyze" id="btnAnalyze" type="button">Analizar y cotejar</button>
+      </div>
+      <p class="sub" style="margin:12px 0 0">Sin referencia también funciona: se valida el formato y dígito verificador de cada CURP, RFC y C.P. encontrado, y que concuerden entre sí y entre documentos.</p>
+    </section>
+  </div>
+
+  <!-- Columna derecha: resultados -->
+  <div class="col">
+    <section class="panel" id="resultsPanel" aria-labelledby="h-res">
+      <div class="panel-head"><h2 id="h-res"><span class="num">3</span> Resultado de la revisión</h2><button class="btn reset js-reset" type="button" title="Borra los documentos, la referencia y el resultado para empezar de cero"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg> Nuevo cotejo</button></div>
+      <p class="sub">Aquí aparecerá el semáforo general, el cotejo de identidad y las cuatro revisiones notariales con la evidencia encontrada en el texto.</p>
+      <div class="empty" id="emptyState">
+        <h3>Todavía no hay documento</h3>
+        Sube un PDF, un Word o la foto/escaneo de la INE, o pulsa
+        <b>«Probar con documento de ejemplo»</b> para ver cómo trabaja el revisor con datos ficticios.
+      </div>
+      <div id="results" class="hidden"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <b>Alcance de esta herramienta:</b> el cotejo es interno — formato, dígito verificador de la CURP, fechas contenidas en CURP/RFC/clave de elector, entidad probable por C.P. y concordancia entre documentos y contra la referencia capturada. No consulta en línea las bases del INE, RENAPO, SAT ni del Registro Público, por lo que no sustituye la verificación oficial ni el criterio del notario. El OCR puede cometer errores en escaneos de baja calidad: confirma siempre los datos marcados contra el documento original.
+</footer>
+
+<script>
+"use strict";
+/* ================= Estado ================= */
+var docs = [];          // {id,name,kind,text,pages,status}
+var docSeq = 0;
+var manual = {};        // id de punto de revisión -> 'ok'|'obs'|'na'
+var activeTab = null;
+var lastAnalysis = null;
+var sessionGen = 0;  // sube al reiniciar: cancela lecturas en curso
+var processingCount = 0;
+var processingLabel = "", processingStart = 0, heartbeatTimer = null;
+var ocrWorker = null, ocrWorkerPromise = null, ocrCurrentLabel = "", ocrLastEvent = 0;
+var pdfWorkerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+var $ = function(id){ return document.getElementById(id); };
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function norm(s){ return String(s||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/[^A-Z0-9 ]+/g," ").replace(/\s+/g," ").trim(); }
+function snippet(text, idx, len){
+  var a = Math.max(0, idx-90), b = Math.min(text.length, idx+len+110);
+  var s = text.slice(a,b).replace(/\s+/g," ").trim();
+  return (a>0?"…":"")+s+(b<text.length?"…":"");
+}
+function findAll(re, text){
+  var out=[], m; re.lastIndex=0;
+  while((m=re.exec(text))!==null){ out.push({v:m[0], i:m.index, g:m}); if(m.index===re.lastIndex) re.lastIndex++; }
+  return out;
+}
+function uniq(arr){ var seen={},o=[]; arr.forEach(function(x){ if(!seen[x]){seen[x]=1;o.push(x);} }); return o; }
+function lev(a,b){
+  var m=a.length,n=b.length,d=[],i,j;
+  for(i=0;i<=m;i++)d[i]=[i]; for(j=0;j<=n;j++)d[0][j]=j;
+  for(i=1;i<=m;i++)for(j=1;j<=n;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[m][n];
+}
+function similarity(a,b){
+  a=norm(a); b=norm(b); if(!a||!b) return 0;
+  return 1 - lev(a,b)/Math.max(a.length,b.length);
+}
+
+/* ================= Validadores México ================= */
+var CURP_ESTADOS={AS:"Aguascalientes",BC:"Baja California",BS:"Baja California Sur",CC:"Campeche",
+CL:"Coahuila",CM:"Colima",CS:"Chiapas",CH:"Chihuahua",DF:"Ciudad de México",DG:"Durango",
+GT:"Guanajuato",GR:"Guerrero",HG:"Hidalgo",JC:"Jalisco",MC:"Estado de México",MN:"Michoacán",
+MS:"Morelos",NT:"Nayarit",NL:"Nuevo León",OC:"Oaxaca",PL:"Puebla",QT:"Querétaro",QR:"Quintana Roo",
+SP:"San Luis Potosí",SL:"Sinaloa",SR:"Sonora",TC:"Tabasco",TS:"Tamaulipas",TL:"Tlaxcala",
+VZ:"Veracruz",YN:"Yucatán",ZS:"Zacatecas",NE:"Nacido en el extranjero"};
+var CP_RANGOS=[[1,16,"Ciudad de México"],[20,20,"Aguascalientes"],[21,22,"Baja California"],
+[23,23,"Baja California Sur"],[24,24,"Campeche"],[25,27,"Coahuila"],[28,28,"Colima"],
+[29,30,"Chiapas"],[31,33,"Chihuahua"],[34,35,"Durango"],[36,38,"Guanajuato"],[39,41,"Guerrero"],
+[42,43,"Hidalgo"],[44,49,"Jalisco"],[50,57,"Estado de México"],[58,61,"Michoacán"],[62,62,"Morelos"],
+[63,63,"Nayarit"],[64,67,"Nuevo León"],[68,71,"Oaxaca"],[72,75,"Puebla"],[76,76,"Querétaro"],
+[77,77,"Quintana Roo"],[78,79,"San Luis Potosí"],[80,82,"Sinaloa"],[83,85,"Sonora"],[86,86,"Tabasco"],
+[87,89,"Tamaulipas"],[90,90,"Tlaxcala"],[91,96,"Veracruz"],[97,97,"Yucatán"],[98,99,"Zacatecas"]];
+function cpEstado(cp){
+  var p=parseInt(String(cp).slice(0,2),10);
+  for(var i=0;i<CP_RANGOS.length;i++) if(p>=CP_RANGOS[i][0]&&p<=CP_RANGOS[i][1]) return CP_RANGOS[i][2];
+  return null;
+}
+function curpDigito(c17){
+  var dic="0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ", s=0;
+  for(var i=0;i<17;i++){ var v=dic.indexOf(c17[i]); if(v<0) return null; s+=v*(18-i); }
+  return (10-(s%10))%10;
+}
+var CURP_RE=/\b[A-Z][AEIOUX][A-Z]{2}\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[HM](?:AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d\b/g;
+function validaCurp(c){
+  c=c.toUpperCase();
+  var yy=+c.slice(4,6), mm=+c.slice(6,8), dd=+c.slice(8,10);
+  var siglo = /[0-9]/.test(c[16]) ? 1900 : 2000;
+  var fecha = new Date(siglo+yy, mm-1, dd);
+  var fechaOk = fecha.getFullYear()===siglo+yy && fecha.getMonth()===mm-1 && fecha.getDate()===dd;
+  var dig = curpDigito(c.slice(0,17));
+  return { valor:c, fecha:fecha, fechaOk:fechaOk, sexo:c[10]==="H"?"Hombre":"Mujer",
+    estado:CURP_ESTADOS[c.slice(11,13)]||c.slice(11,13),
+    digitoOk: dig!==null && dig===+c[17], digitoEsperado:dig };
+}
+var RFC_RE=/\b(?:[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}|[A-ZÑ&]{3}\d{6}[A-Z0-9]{3})\b/g;
+function validaRfc(r){
+  r=r.toUpperCase();
+  var base = r.length===13 ? 4 : 3;
+  var yy=+r.slice(base,base+2), mm=+r.slice(base+2,base+4), dd=+r.slice(base+4,base+6);
+  var fechaOk = mm>=1&&mm<=12&&dd>=1&&dd<=31;
+  if(fechaOk){ var f=new Date(2000+yy,mm-1,dd); fechaOk=f.getMonth()===mm-1&&f.getDate()===dd; }
+  return { valor:r, tipo:r.length===13?"Persona física":"Persona moral",
+    fechaTxt:("0"+dd).slice(-2)+"/"+("0"+mm).slice(-2)+"/"+("0"+yy).slice(-2),
+    yymmdd:r.slice(base,base+6), fechaOk:fechaOk,
+    generico:/^(XAXX010101000|XEXX010101000)$/.test(r) };
+}
+var CLAVE_RE=/\b[A-Z]{6}\d{8}[HM]\d{3}\b/g;
+function validaClave(k){
+  // Posiciones 7-12: fecha de nacimiento AAMMDD dentro de la clave de elector
+  return { valor:k, yymmdd:k.slice(6,12), sexo:k[14]==="H"?"Hombre":"Mujer" };
+}
+function fmtFecha(d){
+  return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();
+}
+function fmtMoney(n){
+  return "$"+Number(n).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+/* ================= Extracción de texto ================= */
+function setProgress(pct,label){
+  var bar=$("progress"), lab=$("progressLabel");
+  if(pct===null){ bar.classList.remove("on"); lab.classList.remove("on"); return; }
+  bar.classList.add("on"); lab.classList.add("on");
+  $("progressBar").style.width=Math.round(pct*100)+"%";
+  lab.textContent=label||"";
+  if(label){ processingLabel=label; updateAnalyzeBtn(); }
+}
+function textoUtilDe(d){
+  return (d.text||"").replace(/\[[^\]]*\]/g,"").replace(/— Página \d+ —/g,"").trim();
+}
+function renderFiles(){
+  var box=$("fileList"); box.innerHTML="";
+  docs.forEach(function(d){
+    var div=document.createElement("div"); div.className="file";
+    div.innerHTML='<span class="tag">'+esc(d.kind)+'</span>'+
+      '<div class="meta"><div class="name">'+esc(d.name)+'</div>'+
+      '<div class="st '+esc(d.cls||"")+'">'+esc(d.status)+'</div></div>'+
+      (d.cls==="err"&&d.file?'<button type="button" class="retry">Reintentar</button>':"")+
+      '<button type="button" class="quit" aria-label="Quitar '+esc(d.name)+'">×</button>';
+    var retryBtn=div.querySelector(".retry");
+    if(retryBtn) retryBtn.addEventListener("click",function(){
+      var f=d.file;
+      docs=docs.filter(function(x){return x.id!==d.id;});
+      renderFiles(); addFiles([f]);
+    });
+    div.querySelector(".quit").addEventListener("click",function(){
+      docs=docs.filter(function(x){return x.id!==d.id;});
+      if(activeTab===d.id) activeTab=docs.length?docs[0].id:null;
+      renderFiles(); updateAnalyzeBtn();
+      if(!docs.length) setUploadStatus(null);
+      if(docs.some(function(x){return x.text;})) analyze(); else showEmpty();
+    });
+    box.appendChild(div);
+  });
+}
+function setUploadStatus(type,html){
+  var box=$("uploadStatus"); if(!box) return;
+  if(!type){ box.className="upload-status"; box.innerHTML=""; return; }
+  box.className="upload-status on "+type;
+  box.innerHTML=html||"";
+}
+function updateAnalyzeBtn(){
+  var ready=docs.some(function(d){return textoUtilDe(d).length>20;});
+  var processing=processingCount>0;
+  var main=$("btnAnalyzeMain"), ref=$("btnAnalyze"), hint=$("analyzeHint");
+  var elapsed="";
+  if(processing&&processingStart){
+    var seg=Math.floor((Date.now()-processingStart)/1000);
+    elapsed=" · "+Math.floor(seg/60)+":"+("0"+(seg%60)).slice(-2);
+  }
+  if(main){
+    main.textContent = processing&&!ready ?
+        "Leyendo tu archivo… "+(processingLabel||"OCR en curso")+elapsed :
+      ready&&processing ? "Analizar lo leído hasta ahora" : "Analizar documento";
+    main.classList.toggle("notready", !ready);
+    main.classList.toggle("busy", processing&&!ready);
+  }
+  if(ref){
+    ref.textContent = processing&&!ready ? "Leyendo archivo…"+elapsed : "Analizar y cotejar";
+    ref.classList.toggle("notready", !ready);
+  }
+  if(hint){
+    hint.textContent = processing&&!ready ?
+      "Tu archivo ya se recibió y se está leyendo: el avance va en el botón de arriba. Un PDF escaneado tarda unos segundos por página con OCR; no cierres la página. En cuanto haya texto el botón se activa, y al terminar de leer el análisis se hace solo." :
+      ready&&processing ? "Ya hay texto leído: puedes analizarlo ahora o esperar a que termine el OCR de las demás páginas." :
+      ready ? "Texto listo. Pulsa «Analizar documento» para ver el cotejo de INE, CURP, RFC y C.P. y las cuatro revisiones." :
+      "Primero sube el archivo con «Seleccionar archivos». Si el PDF es escaneado, el OCR lo lee página por página y este botón te va mostrando el avance; al terminar, el análisis se hace solo.";
+  }
+  return ready;
+}
+function analyzeClick(){
+  if(updateAnalyzeBtn()){
+    analyze();
+    $("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  }else if(processingCount>0){
+    setUploadStatus("info","<b>Todavía se está leyendo tu archivo</b> ("+esc(processingLabel||"OCR en curso")+"). Si es un PDF escaneado, el OCR va página por página y puede tardar unos segundos por página. En cuanto haya texto, el botón se activa y, al terminar de leer, el análisis se hace solo.");
+    $("uploadStatus").scrollIntoView({behavior:"smooth",block:"center"});
+  }else{
+    setUploadStatus("warn","<b>Todavía no hay documento.</b> Primero pulsa «Seleccionar archivos» y sube el PDF, el Word o la imagen escaneada; el botón «Analizar documento» se activa en cuanto se lea el texto.");
+    $("drop").scrollIntoView({behavior:"smooth",block:"center"});
+  }
+}
+function showEmpty(){
+  $("emptyState").innerHTML="<h3>Todavía no hay documento</h3>Sube un PDF, un Word o la foto/escaneo de la INE, o pulsa <b>«Probar con documento de ejemplo»</b> para ver cómo trabaja el revisor con datos ficticios.";
+  $("emptyState").classList.remove("hidden");
+  $("results").classList.add("hidden");
+  $("results").innerHTML="";
+  lastAnalysis=null;
+}
+function resetAll(){
+  sessionGen++;
+  var estabaLeyendo=processingCount>0;
+  processingCount=0; processingLabel=""; processingStart=0;
+  if(heartbeatTimer){ clearInterval(heartbeatTimer); heartbeatTimer=null; }
+  // Si no estaba leyendo, el lector OCR se queda «caliente» (sin datos del
+  // usuario) para que el nuevo cotejo no vuelva a descargar el idioma.
+  // Si estaba a media lectura, sí se apaga para cancelarla de verdad.
+  if(estabaLeyendo&&ocrWorker){ try{ ocrWorker.terminate(); }catch(e){} ocrWorker=null; ocrWorkerPromise=null; }
+  setUploadStatus(null);
+  docs=[]; manual={}; activeTab=null; lastAnalysis=null;
+  ["refNombre","refCurp","refRfc","refCp","refClave","refFecha"].forEach(function(id){ $(id).value=""; });
+  $("pasteText").value="";
+  $("fileInput").value="";
+  var pb=document.querySelector("details.pastebox"); if(pb) pb.removeAttribute("open");
+  setProgress(null);
+  renderFiles(); updateAnalyzeBtn(); showEmpty();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function withTimeout(promise,ms,msg){
+  return Promise.race([promise,new Promise(function(_,reject){
+    setTimeout(function(){ reject(new Error(msg)); },ms);
+  })]);
+}
+function loadScript(url){
+  return new Promise(function(resolve,reject){
+    var sc=document.createElement("script"); sc.src=url; sc.async=true;
+    var t=setTimeout(function(){ sc.remove(); reject(new Error("timeout")); },25000);
+    sc.onload=function(){ clearTimeout(t); resolve(); };
+    sc.onerror=function(){ clearTimeout(t); sc.remove(); reject(new Error("load")); };
+    document.head.appendChild(sc);
+  });
+}
+async function ensureLib(globalName,urls,etiqueta){
+  if(window[globalName]) return;
+  for(var i=0;i<urls.length;i++){
+    try{ await loadScript(urls[i]); if(window[globalName]) return; }catch(e){}
+  }
+  throw new Error("No se pudo cargar "+etiqueta+". Revisa tu conexión a internet y vuelve a subir el archivo.");
+}
+async function ensurePdf(){
+  if(typeof pdfjsLib!=="undefined") return;
+  var fuentes=[
+    ["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"],
+    ["https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+     "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"]
+  ];
+  for(var i=0;i<fuentes.length;i++){
+    try{
+      await loadScript(fuentes[i][0]);
+      if(typeof pdfjsLib!=="undefined"){ pdfWorkerSrc=fuentes[i][1]; return; }
+    }catch(e){}
+  }
+  throw new Error("No se pudo cargar el lector de PDF. Revisa tu conexión a internet y vuelve a subir el archivo.");
+}
+function ensureTesseract(){
+  return ensureLib("Tesseract",[
+    "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js",
+    "https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"
+  ],"el lector OCR");
+}
+function ensureMammoth(){
+  return ensureLib("mammoth",[
+    "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",
+    "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"
+  ],"el lector de Word");
+}
+function ocrLogger(m){
+  ocrLastEvent=Date.now();
+  if(processingCount===0) return;  // precalentamiento en segundo plano: sin barra fantasma
+  var label=ocrCurrentLabel||"documento";
+  if(m.status==="recognizing text")
+    setProgress(m.progress,"OCR "+label+": "+Math.round(m.progress*100)+"%");
+  else if(/language|traineddata/.test(m.status||""))
+    setProgress(0.08,"OCR "+label+": descargando el idioma español (solo la primera vez; queda guardado en el navegador)…");
+  else if(/core/.test(m.status||""))
+    setProgress(0.05,"OCR "+label+": descargando el motor de lectura (solo la primera vez)…");
+  else
+    setProgress(0.05,"OCR "+label+": preparando el lector…");
+}
+/* Rutas completas para el lector (motor + idioma español). La primera
+   que termine de cargar gana; las demás solo arrancan si la anterior
+   falla o tarda demasiado en responder (ver getOcrWorker).
+   OJO: cargar el lector descarga unos 6 MB la primera vez (motor
+   WebAssembly ~3.9 MB + idioma ~2.1 MB) y durante esa descarga el
+   lector NO reporta avance: un vigilante que corte por «silencio»
+   mata la carga en conexiones móviles lentas y reinicia la descarga
+   desde cero en la siguiente ruta, que también muere igual. Eso fue
+   el error «El lector OCR no pudo cargar (tardó demasiado)».
+   Por eso aquí no se corta por silencio y el idioma SÍ se guarda en
+   la caché del navegador (sin cacheMethod:"none"): la descarga
+   grande es una sola vez, no en cada cotejo. */
+var OCR_RUTAS=[
+  { workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+    corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
+    langPath:"https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/4.0.0_best_int", gzip:true },
+  { workerPath:"https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js",
+    corePath:"https://unpkg.com/tesseract.js-core@5.1.1",
+    langPath:"https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.1.0", gzip:false },
+  { workerPath:"https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/worker.min.js",
+    corePath:"https://unpkg.com/tesseract.js-core@5.1.1",
+    langPath:"https://tessdata.projectnaptha.com/4.0.0", gzip:true }
+];
+var ocrRutaIdx=0;
+function ocrOptions(ruta){
+  return {
+    workerPath:ruta.workerPath, corePath:ruta.corePath,
+    langPath:ruta.langPath, gzip:ruta.gzip,
+    logger:ocrLogger
+  };
+}
+/* Como withTimeout, pero además detecta el cuelgue silencioso: si el
+   lector deja de reportar avance por un rato, se corta ahí y no a los
+   tres minutos. El error lleva .ocrTimeout para poder reintentar. */
+function withWatchdog(promise,totalMs,stallMs,msg){
+  ocrLastEvent=Date.now();
+  return new Promise(function(resolve,reject){
+    var done=false, t0=Date.now();
+    var iv=setInterval(function(){
+      if(done) return;
+      if(Date.now()-t0>totalMs || Date.now()-ocrLastEvent>stallMs){
+        done=true; clearInterval(iv);
+        var e=new Error(msg); e.ocrTimeout=true; reject(e);
+      }
+    },2000);
+    promise.then(function(v){ if(!done){done=true;clearInterval(iv);resolve(v);} },
+                 function(e){ if(!done){done=true;clearInterval(iv);reject(e);} });
+  });
+}
+function killOcrWorker(worker){
+  if(!worker) return;
+  try{ var p=worker.terminate(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+  if(ocrWorker===worker){ ocrWorker=null; ocrWorkerPromise=null; }
+}
+/* Crea el lector sin matar la descarga: arranca la primera ruta y, si
+   en 40 s no ha terminado (CDN caído o bloqueado) o si falla, arranca
+   la siguiente EN PARALELO sin cancelar la anterior — la que acabe
+   primero gana y las demás se apagan. En una conexión lenta la
+   primera sigue descargando y termina; antes se cancelaba a los
+   35 s de «silencio» y cada reintento empezaba de cero. */
+function crearOcrWorker(){
+  return new Promise(function(resolve,reject){
+    var lanzadas=0, fallidas=0, terminado=false, temporizadores=[];
+    function limpiar(){ temporizadores.forEach(clearTimeout); }
+    function lanzar(){
+      if(terminado||lanzadas>=OCR_RUTAS.length) return;
+      var idx=(ocrRutaIdx+lanzadas)%OCR_RUTAS.length;
+      lanzadas++;
+      var prom;
+      try{ prom=Tesseract.createWorker("spa",1,ocrOptions(OCR_RUTAS[idx])); }
+      catch(e){ prom=Promise.reject(e); }
+      prom.then(function(w){
+        if(terminado){ try{ w.terminate(); }catch(e){} return; }
+        terminado=true; limpiar();
+        ocrRutaIdx=idx; ocrWorker=w;
+        resolve(w);
+      },function(){
+        fallidas++;
+        if(terminado) return;
+        if(lanzadas<OCR_RUTAS.length) lanzar();
+        else if(fallidas>=OCR_RUTAS.length){
+          terminado=true; limpiar();
+          reject(new Error("El lector OCR no pudo cargar. Revisa tu conexión a internet (si puedes, conéctate a Wi-Fi) y vuelve a subir el archivo."));
+        }
+      });
+      temporizadores.push(setTimeout(lanzar,40000));
+    }
+    temporizadores.push(setTimeout(function(){
+      if(terminado) return;
+      terminado=true; limpiar();
+      reject(new Error("El lector OCR no pudo cargar (tardó demasiado). Conéctate a Wi-Fi si puedes y vuelve a subir el archivo; la descarga del lector es solo la primera vez."));
+    },300000));
+    lanzar();
+  });
+}
+async function getOcrWorker(){
+  if(ocrWorker) return ocrWorker;
+  if(ocrWorkerPromise) return ocrWorkerPromise;
+  ocrWorkerPromise=(async function(){
+    await ensureTesseract();
+    var inicio=Date.now();
+    function aviso(){
+      if(processingCount===0) return;
+      var seg=Math.round((Date.now()-inicio)/1000);
+      setProgress(0.05,"Preparando el lector OCR: la primera vez descarga el motor y el idioma español (unos 6 MB)"+
+        (seg>=10?" · lleva "+seg+" s":"")+
+        ". Con datos móviles puede tardar un par de minutos; no cierres la página.");
+    }
+    aviso();
+    var tick=setInterval(aviso,5000);
+    try{ return await crearOcrWorker(); }
+    finally{ clearInterval(tick); }
+  })();
+  try{ return await ocrWorkerPromise; }
+  catch(e){ ocrWorkerPromise=null; ocrWorker=null; throw e; }
+}
+/* Lee una imagen/página. Si el OCR se cuelga o tarda demasiado, apaga
+   el lector, crea uno nuevo y reintenta UNA vez con la misma página en
+   tamaño reducido (fuenteMenor), que es mucho más ligera de procesar.
+   Antes esto esperaba 180 s y fallaba sin reintentar. */
+async function ocrImage(source,label,fuenteMenor){
+  ocrCurrentLabel=label;
+  for(var intento=0;intento<2;intento++){
+    var worker=await getOcrWorker();
+    try{
+      var res=await withWatchdog(worker.recognize(source),150000,60000,
+        "El OCR tardó demasiado en esta página.");
+      return (res&&res.data&&res.data.text)||"";
+    }catch(e){
+      if(e&&e.ocrTimeout){
+        killOcrWorker(worker);
+        if(intento===0&&fuenteMenor){
+          if(processingCount>0)
+            setProgress(0.05,"OCR "+label+": la primera lectura tardó demasiado, reintentando en tamaño reducido…");
+          source=await fuenteMenor();
+          continue;
+        }
+        throw new Error("El OCR tardó demasiado en esta página"+
+          (fuenteMenor?", incluso reintentando en tamaño reducido":"")+".");
+      }
+      throw new Error("El lector OCR falló en esta página"+
+        (e&&e.message?" ("+e.message+")":"")+".");
+    }
+  }
+  throw new Error("El OCR tardó demasiado en esta página.");
+}
+/* ---------- Preparación de imagen para OCR ----------
+   Tope de tamaño real y escala de grises: una foto de celular de
+   4000 px o una página escaneada en formato grande hacían que el OCR
+   tardara minutos. A ~1400–1600 px de ancho el texto impreso se lee
+   igual y el proceso es varias veces más ligero. */
+function grisCanvas(canvas){
+  try{
+    var ctx=canvas.getContext("2d");
+    var img=ctx.getImageData(0,0,canvas.width,canvas.height), d=img.data;
+    for(var i=0;i<d.length;i+=4){
+      var g=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114)|0;
+      d[i]=d[i+1]=d[i+2]=g; d[i+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+  }catch(e){}
+  return canvas;
+}
+function canvasBlob(canvas){
+  return new Promise(function(r){ canvas.toBlob(r,"image/jpeg",0.9); })
+    .then(function(b){ return b||new Promise(function(r){ canvas.toBlob(r,"image/png"); }); });
+}
+function canvasReducido(canvas,maxAncho){
+  if(canvas.width<=maxAncho) return canvasBlob(canvas);
+  var c=document.createElement("canvas");
+  c.width=maxAncho; c.height=Math.max(1,Math.round(canvas.height*maxAncho/canvas.width));
+  var ctx=c.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,c.width,c.height);
+  ctx.drawImage(canvas,0,0,c.width,c.height);
+  return canvasBlob(c);
+}
+async function prepararImagen(file){
+  var bmp=null;
+  try{ bmp=await createImageBitmap(file,{imageOrientation:"from-image"}); }
+  catch(e){ try{ bmp=await createImageBitmap(file); }catch(_){} }
+  if(!bmp){
+    bmp=await new Promise(function(resolve,reject){
+      var url=URL.createObjectURL(file), im=new Image();
+      im.onload=function(){ URL.revokeObjectURL(url); resolve(im); };
+      im.onerror=function(){ URL.revokeObjectURL(url); reject(new Error("img")); };
+      im.src=url;
+    }).catch(function(){ return null; });
+  }
+  if(!bmp) return null;
+  var w=bmp.width||bmp.naturalWidth, h=bmp.height||bmp.naturalHeight;
+  if(!w||!h) return null;
+  var scale=Math.min(1600/w,2100/h,2);
+  var canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(w*scale));
+  canvas.height=Math.max(1,Math.round(h*scale));
+  var ctx=canvas.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
+  if(bmp.close) bmp.close();
+  grisCanvas(canvas);
+  return { canvas:canvas, blob:await canvasBlob(canvas) };
+}
+
+async function leerArchivo(file){
+  try{ return await file.arrayBuffer(); }
+  catch(e){ throw new Error("No se pudo leer el archivo desde tu dispositivo. Vuelve a seleccionarlo; si está en la nube (Drive, iCloud), descárgalo primero al teléfono."); }
+}
+async function extractPdf(file,doc,gen){
+  await ensurePdf();
+  pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorkerSrc;
+  var buf=await leerArchivo(file);
+  var pdf;
+  try{
+    pdf=await withTimeout(
+      pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise,60000,
+      "No se pudo abrir el PDF en un tiempo razonable. Puede estar dañado o ser muy pesado.");
+  }catch(e){
+    if(e && e.name==="PasswordException")
+      throw new Error("El PDF está protegido con contraseña: quítale la contraseña y vuelve a subirlo.");
+    if(e && /tiempo razonable/.test(e.message||"")) throw e;
+    throw new Error("No se pudo abrir el PDF: puede estar dañado o protegido. Prueba guardándolo de nuevo como PDF.");
+  }
+  doc.pages=pdf.numPages;
+  var partes=[], escaneadas=0, ocrRoto=null;
+  for(var p=1;p<=pdf.numPages;p++){
+    if(gen!==sessionGen) throw {cancelled:true};
+    setProgress((p-1)/pdf.numPages,"Leyendo PDF: página "+p+" de "+pdf.numPages);
+    var page=null, txt="";
+    try{
+      page=await pdf.getPage(p);
+      var tc=await page.getTextContent();
+      txt=tc.items.map(function(it){return it.str;}).join(" ");
+    }catch(e){ txt=""; }
+    if(txt.replace(/\s/g,"").length<40){
+      // Página sin texto: es un escaneo y pasa por OCR
+      if(!page){
+        txt="[Página "+p+": no se pudo abrir esta página del PDF.]";
+      }else if(escaneadas>=12){
+        txt="[Página "+p+" escaneada: omitida por el límite de OCR de 12 páginas. Sube el resto en otro archivo si necesitas revisarlo.]";
+      }else if(ocrRoto){
+        txt="[Página "+p+" escaneada: no se pudo leer con OCR ("+ocrRoto+")]";
+      }else{
+        escaneadas++;
+        doc.cls=""; doc.status="PDF escaneado: OCR en la página "+p+" de "+pdf.numPages+"…";
+        renderFiles();
+        setUploadStatus("info","<b>PDF escaneado detectado.</b> Aplicando OCR a la página "+p+" de "+pdf.numPages+" de «"+esc(doc.name)+"». Puede tardar unos segundos por página; el botón <b>Analizar documento</b> se activa en cuanto haya texto leído.");
+        try{
+          var vp1=page.getViewport({scale:1});
+          // Tope real de tamaño, también hacia abajo: hay escaneos cuya
+          // página mide miles de puntos (el tamaño en píxeles del escáner)
+          // y antes eso generaba una imagen gigante que el OCR no
+          // terminaba de leer. ~1400 px de ancho basta para texto impreso.
+          var scale=Math.min(3,1400/vp1.width,1900/vp1.height);
+          var vp=page.getViewport({scale:scale});
+          var canvas=document.createElement("canvas");
+          canvas.width=Math.round(vp.width); canvas.height=Math.round(vp.height);
+          var ctx=canvas.getContext("2d");
+          ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+          await withTimeout(
+            page.render({canvasContext:ctx,viewport:vp}).promise,60000,
+            "No se pudo dibujar la página "+p+" del PDF para el OCR.");
+          grisCanvas(canvas);
+          var blob=await canvasBlob(canvas);
+          txt=await ocrImage(blob,"página "+p+" de "+pdf.numPages,function(){
+            return canvasReducido(canvas,1000);
+          });
+          if(!txt || txt.trim().length<10){
+            doc.ocrVacias=(doc.ocrVacias||0)+1;
+            txt="[Página "+p+": el OCR no encontró texto legible. Revisa que el escaneo sea nítido y esté derecho.]";
+          }
+        }catch(e){
+          if(gen!==sessionGen) throw {cancelled:true};
+          ocrRoto=(e&&e.message)||"error de OCR";
+          doc.ocrError=ocrRoto;
+          doc.ocrFallidas=(doc.ocrFallidas||0)+1;
+          txt="[Página "+p+" escaneada: no se pudo leer con OCR. "+ocrRoto+"]";
+        }
+      }
+    }
+    partes.push("— Página "+p+" —\n"+txt);
+    doc.text=partes.join("\n\n");
+    if(p<pdf.numPages && textoUtilDe(doc).length>20){
+      doc.cls=""; doc.status="Página "+p+" de "+pdf.numPages+" leída · ya puedes analizar, sigue el OCR…";
+      renderFiles();
+      analyze();  // resultado parcial visible sin esperar a la última página
+    }
+    updateAnalyzeBtn();
+  }
+  return partes.join("\n\n");
+}
+
+async function addFiles(fileList){
+  var gen=sessionGen;
+  var files=Array.prototype.slice.call(fileList);
+  if(!files.length) return;
+  processingCount++;
+  if(!heartbeatTimer){
+    processingStart=Date.now();
+    heartbeatTimer=setInterval(updateAnalyzeBtn,1000);
+  }
+  processingLabel="recibiendo el archivo…";
+  updateAnalyzeBtn();
+  if(window.innerWidth<960)
+    $("btnAnalyzeMain").scrollIntoView({behavior:"smooth",block:"center"});
+  var huboError=false;
+  try{
+    for(var i=0;i<files.length;i++){
+      var file=files[i];
+      var ext=(file.name.split(".").pop()||"").toLowerCase();
+      var mime=file.type||"";
+      var kind = ext==="pdf"||mime==="application/pdf"?"PDF":
+        (ext==="docx"||ext==="doc"||/wordprocessingml|msword/.test(mime))?"WORD":
+        /^(jpg|jpeg|png|webp)$/.test(ext)||/^image\/(jpeg|png|webp)$/.test(mime)?"OCR":
+        ext==="txt"||mime==="text/plain"?"TXT":"?";
+      var doc={id:++docSeq,name:file.name,kind:kind,text:"",pages:null,file:file,status:"Recibido · empezando a leer…",cls:""};
+      docs.push(doc); renderFiles();
+      setUploadStatus("info","<b>Archivo recibido:</b> «"+esc(file.name)+"». Leyéndolo ahora"+
+        (kind==="PDF"?" (si es escaneado, pasará por OCR página por página)":"")+
+        "… El botón <b>Analizar documento</b> se activa en cuanto haya texto.");
+      updateAnalyzeBtn();
+      // El lector OCR se prepara en paralelo mientras se abre el PDF,
+      // para no sumar su descarga después de detectar el escaneo.
+      if(kind==="PDF"||kind==="OCR") getOcrWorker().catch(function(){});
+      try{
+        if(file.size>25*1024*1024) throw new Error("El archivo pesa más de 25 MB: divídelo o súbelo con menor resolución.");
+        if(kind==="PDF"){ doc.text=await extractPdf(file,doc,gen); }
+        else if(kind==="WORD" && ext!=="doc"){
+          await ensureMammoth();
+          setProgress(0.4,"Leyendo Word: "+file.name);
+          var r=await mammoth.extractRawText({arrayBuffer:await leerArchivo(file)});
+          doc.text=r.value||"";
+        }
+        else if(ext==="doc"){
+          throw new Error("El formato .doc antiguo no se puede leer aquí: guárdalo como .docx o PDF y vuelve a subirlo.");
+        }
+        else if(kind==="OCR"){
+          doc.status="Imagen escaneada: aplicando OCR…"; renderFiles();
+          setUploadStatus("info","<b>Imagen recibida:</b> «"+esc(file.name)+"». Aplicando OCR para extraer el texto…");
+          // La foto se reduce antes del OCR: a tamaño completo de celular
+          // (3000–4000 px) la lectura tardaba minutos o se colgaba.
+          var prep=await prepararImagen(file).catch(function(){ return null; });
+          doc.text=prep ?
+            await ocrImage(prep.blob,file.name,function(){
+              return canvasReducido(prep.canvas,1000);
+            }) :
+            await ocrImage(file,file.name,null);
+        }
+        else if(kind==="TXT"){ doc.text=await file.text(); }
+        else throw new Error("Formato no soportado. Usa PDF, Word .docx, imagen JPG/PNG o TXT.");
+        var textoUtil=doc.text.replace(/\[[^\]]*\]/g,"").replace(/— Página \d+ —/g,"").trim();
+        if(textoUtil.length<10)
+          throw new Error(doc.ocrError ?
+            "No se pudo leer el escaneo con OCR: "+doc.ocrError+" Prueba subiendo una foto nítida de cada página (JPG/PNG) o pega el texto en «¿No tienes el archivo? Pega el texto»." :
+            "No se encontró texto legible. Si es un escaneo, sube la imagen con mejor resolución y derecha, o pega el texto.");
+        doc.cls="ok";
+        doc.status="Listo · "+(doc.pages?doc.pages+" pág. · ":"")+
+          textoUtil.split(/\s+/).length.toLocaleString("es-MX")+" palabras"+
+          (doc.ocrVacias?" · "+doc.ocrVacias+" pág. sin texto legible":"")+
+          (doc.ocrFallidas?" · "+doc.ocrFallidas+" pág. no se pudo leer con OCR":"");
+        if(!activeTab) activeTab=doc.id;
+        setUploadStatus("ok","<b>«"+esc(file.name)+"» leído:</b> "+
+          textoUtil.split(/\s+/).length.toLocaleString("es-MX")+
+          " palabras. Pulsa <b>Analizar documento</b> — o espera un momento: el análisis se hace solo al terminar de leer.");
+      }catch(e){
+        if(gen!==sessionGen || (e && e.cancelled)) return;
+        huboError=true;
+        doc.cls="err";
+        doc.status=(e&&e.message)||"No se pudo leer el archivo.";
+        // Conserva el texto parcial si alguna página sí se leyó
+        var parcial=(doc.text||"").replace(/\[[^\]]*\]/g,"").replace(/— Página \d+ —/g,"").trim();
+        if(parcial.length<=20) doc.text="";
+        setUploadStatus("err","<b>No se pudo leer «"+esc(file.name)+"».</b> "+esc(doc.status));
+      }
+      if(gen!==sessionGen) return;
+      renderFiles(); updateAnalyzeBtn();
+    }
+  }finally{
+    processingCount=Math.max(0,processingCount-1);
+    if(processingCount===0){
+      processingLabel=""; processingStart=0;
+      if(heartbeatTimer){ clearInterval(heartbeatTimer); heartbeatTimer=null; }
+    }
+    if(gen===sessionGen){ setProgress(null); updateAnalyzeBtn(); }
+  }
+  if(gen!==sessionGen) return;
+  if(docs.some(function(d){return d.text;})){
+    analyze();
+    setUploadStatus("ok","<b>Análisis listo.</b> El resultado está en «3 · Resultado de la revisión», justo abajo. Si capturas datos de la INE en el paso 2, pulsa <b>Analizar documento</b> para cotejarlos.");
+    $("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  }else if(huboError){
+    var fallidos=docs.filter(function(d){return d.cls==="err";});
+    $("emptyState").classList.remove("hidden");
+    $("emptyState").innerHTML="<h3>No se pudo leer el archivo</h3>"+
+      fallidos.map(function(d){return "<b>"+esc(d.name)+"</b>: "+esc(d.status);}).join("<br>")+
+      "<br><br>Prueba guardándolo como <b>PDF</b> o <b>Word .docx</b>, sube una foto nítida de cada página, o pega el texto en «¿No tienes el archivo? Pega el texto».";
+    $("uploadStatus").scrollIntoView({behavior:"smooth",block:"center"});
+  }
+}
+
+/* ================= Análisis ================= */
+var MESES={enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,
+  septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
+
+function extractData(allText){
+  var up=allText.toUpperCase();
+  var curps=uniq(findAll(CURP_RE,up).map(function(x){return x.v;})).map(validaCurp);
+  var rfcs=uniq(findAll(RFC_RE,up).map(function(x){return x.v;}))
+    .filter(function(r){ return !curps.some(function(c){return c.valor.indexOf(r)===0;}); })
+    .map(validaRfc);
+  var claves=uniq(findAll(CLAVE_RE,up).map(function(x){return x.v;}))
+    .filter(function(k){ return !curps.some(function(c){return c.valor===k;}); })
+    .map(validaClave);
+  // C.P. con contexto (C.P., CP, código postal) y sueltos junto a entidad conocida
+  var cps=[];
+  findAll(/(?:C\.?\s?P\.?|C[ÓO]DIGO POSTAL)\s*:?\s*(\d{5})\b/gi,allText).forEach(function(x){
+    cps.push({valor:x.g[1],i:x.i,contexto:true});
+  });
+  var cpVals=uniq(cps.map(function(c){return c.valor;}));
+  var cpsOut=cpVals.map(function(v){return {valor:v,estado:cpEstado(v)};});
+  var montos=findAll(/\$\s?([\d]{1,3}(?:[.,]\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)/g,allText)
+    .map(function(x){
+      var raw=x.g[1];
+      var n=parseFloat(raw.replace(/,(?=\d{3}\b)/g,"").replace(/\.(\d{3})\b/g,"$1"));
+      return {valor:n,texto:x.v,i:x.i};
+    }).filter(function(m){return m.valor>0;});
+  var fechas=[];
+  findAll(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/g,allText).forEach(function(x){
+    fechas.push({texto:x.v,fecha:new Date(+x.g[3],+x.g[2]-1,+x.g[1]),i:x.i});
+  });
+  findAll(/\b(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de(?:l)?\s+(\d{4})\b/gi,allText)
+    .forEach(function(x){
+      fechas.push({texto:x.v,fecha:new Date(+x.g[3],MESES[x.g[2].toLowerCase()],+x.g[1]),i:x.i});
+    });
+  var correos=uniq(findAll(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g,allText).map(function(x){return x.v.toLowerCase();}));
+  var telefonos=uniq(findAll(/(?:\+?52[\s-]?)?(?:\(?\d{3}\)?[\s-]?)\d{3}[\s-]?\d{4}\b/g,allText)
+    .map(function(x){return x.v.trim();})
+    .filter(function(t){return t.replace(/\D/g,"").length>=10;}));
+  var vigencias=findAll(/VIGENCIA\s*:?\s*(\d{4})/gi,up).map(function(x){return +x.g[1];});
+  // C.P. sin la etiqueta «C.P.»: 5 dígitos junto a colonia/ciudad/domicilio
+  findAll(/\b(\d{5})\b/g,allText).forEach(function(x){
+    if(cpVals.indexOf(x.g[1])>=0) return;
+    var antes=allText.slice(Math.max(0,x.i-90),x.i);
+    if(/colonia|municipio|ciudad|domicilio|ubicad|calle|avenida|veracruz|jalisco|puebla|oaxaca|tabasco|chiapas|yucat|tamaulipas|hidalgo|morelos|quer|guanajuato|michoac|guerrero|nuevo le|coahuila|chihuahua|sonora|sinaloa|durango|zacatecas|tlaxcala|nayarit|colima|campeche|quintana|aguascalientes|san luis|baja california|estado de m|ciudad de m/i.test(antes)
+       && cpEstado(x.g[1])){
+      cpVals.push(x.g[1]); cpsOut.push({valor:x.g[1],estado:cpEstado(x.g[1])});
+    }
+  });
+  // Montos sin signo $: «5,000.00 pesos», «cantidad de 5,000»
+  findAll(/\b(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d{4,}(?:\.\d{2})?)\s*(?:PESOS|M\.\s?N\.)/gi,allText)
+    .forEach(function(x){
+      var n=parseFloat(x.g[1].replace(/,/g,""));
+      if(n>0 && !montos.some(function(m){return m.valor===n;}))
+        montos.push({valor:n,texto:x.v,i:x.i});
+    });
+  // Partes con su rol: arrendador, arrendatario, fiador, vendedor…
+  var partes=[], rolesVistos={};
+  var ROLES="ARRENDADOR|ARRENDATARIO|ARRENDATARIA|FIADOR|FIADORA|AVAL|VENDEDOR|VENDEDORA|COMPRADOR|COMPRADORA|DONANTE|DONATARIO|MUTUANTE|MUTUARIO|PROPIETARIO|PROPIETARIA|INQUILINO|INQUILINA";
+  ROLES=ROLES+"|"+ROLES.toLowerCase();
+  var NOMBRE="[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]+(?:\\s+(?:DE|DEL|LA|LOS|LAS|Y)\\s+[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]+|\\s+[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]+){1,4}";
+  var STOP=/^(EN|QUIEN|QUE|DECLARA|COMPARECE|SE|POR|PARA|CON|SIN|EL|LA|LOS|LAS|UN|UNA|ES|DA|DEL|AL)$/;
+  function agregaParte(rol,nombre,i){
+    nombre=nombre.replace(/\s+/g," ").trim().replace(/[,\.;:]+$/,"");
+    // Recorta si el nombre se llevó palabras de la frase siguiente
+    var palabras=nombre.split(" "), limpio=[];
+    for(var k=0;k<palabras.length;k++){
+      if(k>=2 && STOP.test(palabras[k].toUpperCase())) break;
+      limpio.push(palabras[k]);
+    }
+    nombre=limpio.join(" ");
+    if(limpio.length<2) return;
+    rol=rol.toUpperCase();
+    var clave=rol+"|"+norm(nombre);
+    if(rolesVistos[clave]) return; rolesVistos[clave]=1;
+    if(partes.filter(function(x){return x.rol.toUpperCase()===rol;}).length>=2) return;
+    partes.push({rol:rol.charAt(0)+rol.slice(1).toLowerCase(),nombre:nombre,i:i});
+  }
+  // a) «EL ARRENDADOR: C. Juan Pérez López» / «la arrendataria, María…»
+  var rolRe=new RegExp("(?:^|[^A-Za-zÁÉÍÓÚÑáéíóúñ])("+ROLES+")(?![A-Za-zÁÉÍÓÚÑáéíóúñ])\\s*(?:\\([^)]{0,40}\\))?\\s*[:\\-,]?\\s*(?:C\\.|EL SEÑOR|LA SEÑORA|SR\\.|SRA\\.|EL C\\.|LA C\\.|el señor|la señora|sr\\.|sra\\.)?\\s*("+NOMBRE+")","g");
+  findAll(rolRe,allText.toUpperCase()===allText?allText:allText).forEach(function(x){
+    // Solo vale si el nombre empieza con mayúscula real (no un verbo en minúscula)
+    if(!/^[A-ZÁÉÍÓÚÑ]/.test(x.g[2])) return;
+    agregaParte(x.g[1],x.g[2],x.i);
+  });
+  // b) «el señor JUAN PÉREZ LÓPEZ, en lo sucesivo EL ARRENDADOR»
+  var antesRe=new RegExp("(?:SEÑOR|SEÑORA|SR\\.|SRA\\.|C\\.)\\s+("+NOMBRE+")\\s*,?\\s*(?:EN LO SUCESIVO|EN ADELANTE|EN LO SUBSECUENTE|QUIEN EN LO SUCESIVO|COMO)\\s+(?:EL|LA)?\\s*("+ROLES+")(?![A-Za-zÁÉÍÓÚÑáéíóúñ])","gi");
+  findAll(antesRe,allText).forEach(function(x){ agregaParte(x.g[2],x.g[1],x.i); });
+  // d) «como fiador comparece el señor PEDRO HERNÁNDEZ PRADO»
+  var fiadorRe=new RegExp("("+ROLES+")(?![A-Za-zÁÉÍÓÚÑáéíóúñ])[^.]{0,50}?(?:SEÑOR|SEÑORA|señor|señora|C\\.)\\s+("+NOMBRE+")","g");
+  findAll(fiadorRe,allText).forEach(function(x){
+    if(/^[A-ZÁÉÍÓÚÑ]/.test(x.g[2])) agregaParte(x.g[1],x.g[2],x.i);
+  });
+  // c) «comparece JUAN PÉREZ LÓPEZ como arrendador» ya cubierto por (b) sin señor:
+  var comoRe=new RegExp("("+NOMBRE+")\\s+COMO\\s+(?:EL|LA)?\\s*("+ROLES+")(?![A-Za-zÁÉÍÓÚÑáéíóúñ])","gi");
+  findAll(comoRe,allText).forEach(function(x){ agregaParte(x.g[2],x.g[1],x.i); });
+  // Tipo de documento
+  var esArrendamiento=/ARRENDAMIENTO|ARRENDADOR|ARRENDATARIO|INQUILINO/.test(up);
+  var esEscritura=/ESCRITURA P[ÚU]BLICA|NOTARIO P[ÚU]BLICO/.test(up) && /COMPRAVENTA|DONACI[ÓO]N|HIPOTECA/.test(up);
+  var tipo = esArrendamiento && !esEscritura ? "arrendamiento" :
+             /COMPRAVENTA/.test(up) ? "compraventa" : "generico";
+  function montoEtiq(re){
+    var m=re.exec(allText); if(!m) return null;
+    var seg=allText.slice(m.index,m.index+200);
+    var mm=/\$\s?([\d.,]+)/.exec(seg) || /\b(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d{3,}(?:\.\d{2})?)\b/.exec(seg);
+    if(!mm) return null;
+    var n=parseFloat(mm[1].replace(/,(?=\d{3}\b)/g,"").replace(/\.(\d{3})\b/g,"$1"));
+    return n>0?{valor:n,i:m.index,texto:mm[0]}:null;
+  }
+  var renta=montoEtiq(/RENTA\s+(?:MENSUAL|MENSUALIDAD)|MENSUALIDAD|PAGO MENSUAL|RENTA\s+(?:DE|POR|ES|SER[ÁA])/i);
+  var deposito=montoEtiq(/DEP[ÓO]SITO(?:\s+EN GARANT[ÍI]A|\s+DE GARANT[ÍI]A)?/i);
+  return {curps:curps,rfcs:rfcs,claves:claves,cps:cpsOut,montos:montos,
+    fechas:fechas,correos:correos,telefonos:telefonos,vigencias:vigencias,
+    partes:partes,tipo:tipo,renta:renta,deposito:deposito};
+}
+
+/* Puntos de revisión: cada uno busca evidencia en el texto.
+   estado auto: 'ok' detectado · 'warn' parcial/revisar · 'bad' no detectado */
+function has(re,text){ var m=re.exec(text); return m?{i:m.index,v:m[0]}:null; }
+function evOf(text,hit){ return hit?snippet(text,hit.i,hit.v.length):null; }
+
+function buildChecks(text,data){
+  var T=text, U=text.toUpperCase();
+  function chk(id,titulo,desc,hit,estadoSiNo,estadoSiHit){
+    return {id:id,titulo:titulo,desc:desc,
+      auto: hit?(estadoSiHit||"ok"):(estadoSiNo||"bad"), evidencia:evOf(T,hit)};
+  }
+  var s1=[
+    chk("nombre","Nombre completo de las partes",
+      "Que aparezcan los nombres completos, sin errores ni abreviaturas, de todas las partes.",
+      has(/(?:COMPARECIENTE|VENDEDOR|COMPRADOR|DONANTE|DONATARIO|ARRENDADOR|ARRENDATARIO|MUTUANTE|MUTUARIO|OTORGANTE|PARTE\s+(?:VENDEDORA|COMPRADORA))[^.\n]{0,40}?(?:C\.|EL SEÑOR|LA SEÑORA|SR\.|SRA\.)?\s*[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{8,}/i,T) ||
+      has(/NOMBRE\s*:\s*[A-ZÁÉÍÓÚÑ][^\n]{5,}/i,T) ||
+      (data.partes.length?{i:data.partes[0].i,v:data.partes.map(function(x){return x.rol+": "+x.nombre;}).join(" · ")}:null)),
+    chk("rfc","RFC de las partes",
+      "RFC válido (12 o 13 caracteres) de cada parte; el de persona física debe coincidir en fecha con su CURP.",
+      data.rfcs.length?{i:U.indexOf(data.rfcs[0].valor),v:data.rfcs[0].valor}:null),
+    chk("domicilio","Domicilio y código postal",
+      "Domicilio completo de cada parte, con calle, número, colonia, ciudad y C.P.",
+      has(/DOMICILIO[^.\n]{0,120}/i,T) || (data.cps.length?has(/C\.?\s?P\.?\s*:?\s*\d{5}/i,T):null)),
+    chk("civil","Estado civil",
+      "Soltero, casado, divorciado o viudo de cada parte, según aplique al acto.",
+      has(/ESTADO CIVIL|SOLTER[OA]|CASAD[OA]|DIVORCIAD[OA]|VIUD[OA]/i,T)),
+    chk("regimen","Régimen matrimonial",
+      "Si alguna parte es casada: sociedad conyugal o separación de bienes, y si el cónyuge debe comparecer.",
+      has(/SOCIEDAD CONYUGAL|SEPARACI[ÓO]N DE BIENES|R[ÉE]GIMEN (?:MATRIMONIAL|PATRIMONIAL)/i,T),"warn"),
+    chk("poder","Representación y poderes",
+      "Si alguien firma por otra persona o empresa: poder notarial o nombramiento, escritura que lo contiene y notario que lo otorgó.",
+      has(/PODER NOTARIAL|APODERAD[OA]|REPRESENTANTE LEGAL|EN REPRESENTACI[ÓO]N|PERSONALIDAD|ESCRITURA (?:P[ÚU]BLICA )?(?:N[ÚU]MERO|NO\.?|#)?\s*[\d,]+[^.\n]{0,80}(?:PODER|REPRESENT)/i,T),"warn"),
+    chk("vigencia-poder","Vigencia y facultades del poder",
+      "Que el poder esté vigente (no revocado) y otorgue facultades para este acto: dominio, administración o pleitos y cobranzas.",
+      has(/VIGENTE|NO (?:HA SIDO )?REVOCAD|ACTOS DE DOMINIO|FACULTADES? (?:PARA|DE)|PODER (?:GENERAL|ESPECIAL)/i,T),"warn")
+  ];
+  var s2=[
+    chk("descripcion","Descripción exacta del bien",
+      "Identificación plena del inmueble o bien objeto del contrato.",
+      has(/INMUEBLE|PREDIO|LOTE|VIVIENDA|DEPARTAMENTO|CASA HABITACI[ÓO]N|BIEN INMUEBLE|OBJETO DEL (?:PRESENTE )?CONTRATO/i,T)),
+    chk("direccion","Dirección del inmueble",
+      "Calle, número, colonia, ciudad y C.P. del bien, tal como consta en el título de propiedad.",
+      has(/(?:UBICAD[OA] EN|CON DOMICILIO EN|DIRECCI[ÓO]N)[^.\n]{0,140}/i,T)),
+    chk("medidas","Medidas y superficie",
+      "Superficie total en metros cuadrados y medidas de cada lado.",
+      has(/SUPERFICIE[^.\n]{0,80}|[\d.,]+\s*(?:M2|M²|METROS CUADRADOS)/i,T)),
+    chk("colindancias","Colindancias",
+      "Con qué colinda al norte, sur, oriente y poniente (o frente/fondo).",
+      has(/COLINDA|AL NORTE|AL SUR|AL ORIENTE|AL PONIENTE|AL ESTE|AL OESTE/i,T)),
+    chk("folio","Folio real / número de serie",
+      "Folio real del Registro Público o, en bienes muebles/vehículos, número de serie.",
+      has(/FOLIO REAL|N[ÚU]MERO DE SERIE|NO\.? DE SERIE|CLAVE CATASTRAL|CUENTA PREDIAL/i,T)),
+    chk("titular","Titularidad de quien transmite",
+      "Que quien vende o transmite sea el titular legítimo: antecedente de propiedad y escritura de adquisición.",
+      has(/T[ÍI]TULO DE PROPIEDAD|ANTECEDENTE|ADQUIRI[ÓO]|ESCRITURA DE (?:COMPRAVENTA|PROPIEDAD|ADJUDICACI[ÓO]N)|PROPIETARI[OA]/i,T)),
+    chk("gravamenes","Gravámenes: hipotecas y embargos",
+      "Certificado de libertad de gravamen o mención expresa de hipotecas, embargos o limitaciones de dominio.",
+      has(/LIBRE DE (?:TODO )?GRAVAMEN|LIBERTAD DE GRAVAMEN|HIPOTECA|EMBARGO|GRAVAMEN/i,T)),
+    chk("adeudos","Adeudos: predial y agua",
+      "Constancias de no adeudo de impuesto predial y de agua, o quién asume los adeudos existentes.",
+      has(/PREDIAL|NO ADEUDO|ADEUDO|AGUA POTABLE|CONTRIBUCIONES/i,T),"warn"),
+    chk("terceros","Derechos de terceros y copropietarios",
+      "Copropietarios, usufructo, servidumbres o derechos de preferencia que deban respetarse o renunciarse.",
+      has(/COPROPIETARI|USUFRUCTO|SERVIDUMBRE|DERECHO (?:DEL TANTO|DE PREFERENCIA)|NUDA PROPIEDAD/i,T),"warn")
+  ];
+  var montoTotal=data.montos.length?Math.max.apply(null,data.montos.map(function(m){return m.valor;})):0;
+  var s3=[
+    chk("precio","Precio total",
+      "Monto total de la operación, en número y en letra, coincidiendo entre sí.",
+      has(/PRECIO[^.\n]{0,100}\$|PRECIO TOTAL|IMPORTE TOTAL|CANTIDAD DE \$|SUMA DE \$/i,T) ||
+      (data.montos.length?{i:data.montos[0].i,v:data.montos[0].texto}:null)),
+    chk("letra","Monto en letra",
+      "La cantidad escrita con letra (…pesos 00/100 M.N.) para evitar alteraciones.",
+      has(/\bPESOS\s+\d{2}\/100|M\.?\s?N\.?\)|MONEDA NACIONAL/i,T),"warn"),
+    chk("anticipo","Anticipo y saldo",
+      "Anticipo entregado, saldo pendiente y fecha o condición para pagarlo.",
+      has(/ANTICIPO|ENGANCHE|SALDO|APARTADO/i,T),"warn"),
+    chk("plazos","Plazos de pago",
+      "Fechas y montos de cada parcialidad si el pago no es de contado.",
+      has(/PLAZO|PARCIALIDAD|MENSUALIDAD|DE CONTADO|AL CONTADO/i,T),"warn"),
+    chk("medio","Medio de pago",
+      "Transferencia, cheque de caja, efectivo: cómo se paga y qué comprobante queda.",
+      has(/TRANSFERENCIA|CHEQUE|EFECTIVO|SPEI|DEP[ÓO]SITO|MEDIO DE PAGO|FORMA DE PAGO/i,T),"warn"),
+    chk("credito","Condiciones de crédito",
+      "Si hay financiamiento: institución, monto del crédito y garantía hipotecaria.",
+      has(/CR[ÉE]DITO|FINANCIAMIENTO|INFONAVIT|FOVISSSTE|BANCO|INSTITUCI[ÓO]N (?:DE CR[ÉE]DITO|BANCARIA)/i,T),"warn"),
+    chk("honorarios","Honorarios notariales",
+      "Quién paga los honorarios del notario y, si se pacta, su monto o referencia.",
+      has(/HONORARIOS/i,T)),
+    chk("impuestos","Impuestos de la operación",
+      "ISAI / impuesto sobre adquisición, ISR por enajenación y quién paga cada uno.",
+      has(/ISAI|IMPUESTO SOBRE (?:ADQUISICI[ÓO]N|LA RENTA)|ISR|TRASLACI[ÓO]N DE DOMINIO/i,T),"warn"),
+    chk("avaluo","Avalúo",
+      "Avalúo comercial o catastral que respalda el valor de la operación.",
+      has(/AVAL[ÚU]O/i,T),"warn"),
+    chk("inscripcion-gasto","Derechos de inscripción y gastos",
+      "Quién cubre derechos del Registro Público, certificados y demás gastos del trámite.",
+      has(/DERECHOS DE (?:REGISTRO|INSCRIPCI[ÓO]N)|GASTOS (?:DE|DEL|Y)|POR CUENTA DE/i,T),"warn")
+  ];
+  var blancos=findAll(/_{3,}|\[\s*\]|X{3,}|\bPOR DEFINIR\b|\bPENDIENTE DE\b/gi,T);
+  var s4=[
+    chk("penalizacion","Penalizaciones",
+      "Pena convencional o penalización por incumplimiento, y su monto o porcentaje.",
+      has(/PENA CONVENCIONAL|PENALIZACI[ÓO]N|PENALIDAD/i,T),"warn"),
+    chk("rescision","Rescisión y terminación",
+      "Causas y procedimiento de rescisión, y qué pasa con lo ya pagado.",
+      has(/RESCISI[ÓO]N|TERMINACI[ÓO]N ANTICIPADA|RESOLVER EL CONTRATO/i,T),"warn"),
+    chk("entrega","Plazo y condiciones de entrega",
+      "Fecha de entrega del bien o de posesión, y en qué estado se entrega.",
+      has(/ENTREGA (?:DEL|DE LA|F[ÍI]SICA)|POSESI[ÓO]N|FECHA DE ENTREGA/i,T),"warn"),
+    {id:"blancos",titulo:"Espacios en blanco sin cancelar",
+     desc:"Huecos (___), corchetes vacíos o datos «por definir» que deben llenarse o cancelarse antes de firmar.",
+     auto: blancos.length?"bad":"ok",
+     evidencia: blancos.length?snippet(T,blancos[0].i,blancos[0].v.length)+
+       (blancos.length>1?"  ·  "+blancos.length+" huecos en total":""):
+       "No se detectaron huecos tipo ___ o [ ] en el texto."},
+    chk("notario","Notario: nombre y número",
+      "Nombre del notario y número de la notaría ante la que se otorga el acto.",
+      has(/NOTARIO (?:P[ÚU]BLICO )?(?:N[ÚU]MERO|NO\.?|#)?\s*\d+|NOTAR[ÍI]A (?:P[ÚU]BLICA )?(?:N[ÚU]MERO|NO\.?|#)?\s*\d+|LIC(?:ENCIADO|\.)\s+[A-ZÁÉÍÓÚÑ ]{8,},?\s+NOTARIO/i,T)),
+    chk("lugar-fecha","Lugar y fecha del otorgamiento",
+      "Ciudad y fecha en que se firma la escritura o el contrato.",
+      has(/EN (?:LA CIUDAD DE )?[A-ZÁÉÍÓÚÑ ]{3,40},?\s+(?:A|EL D[ÍI]A)\s+\d{1,2}\s+DE/i,T) ||
+      (data.fechas.length?{i:data.fechas[0].i,v:data.fechas[0].texto}:null)),
+    chk("escritura","Número de escritura o folio",
+      "Número de escritura, instrumento o folio del protocolo notarial.",
+      has(/ESCRITURA (?:P[ÚU]BLICA )?(?:N[ÚU]MERO|NO\.?|#)\s*[\d,]+|INSTRUMENTO (?:N[ÚU]MERO|NO\.?)\s*[\d,]+|FOLIO (?:N[ÚU]MERO|NO\.?)\s*[\d,]+/i,T)),
+    chk("paginas","Numeración de páginas",
+      "Que cada hoja esté numerada o rubricada (se confirma en el documento físico/PDF).",
+      has(/FOJA|P[ÁA]GINA\s+\d+\s+DE\s+\d+|HOJA\s+\d+/i,T),"warn"),
+    chk("firmas","Firmas de las partes",
+      "Espacio y firma de cada compareciente; huella si alguien no sabe o no puede firmar.",
+      has(/FIRMA|FIRMAN|R[ÚU]BRICA|HUELLA/i,T)),
+    chk("sello","Sello y autorización del notario",
+      "Sello de la notaría y la autorización/firma del notario al final del instrumento.",
+      has(/SELLO|AUTORIZ[ÓO]|DOY FE|ANTE M[ÍI]/i,T),"warn"),
+    chk("registro","Inscripción en el Registro Público",
+      "Si el acto se inscribe (compraventa de inmueble): datos o constancia de inscripción en el Registro Público de la Propiedad.",
+      has(/REGISTRO P[ÚU]BLICO|INSCRIPCI[ÓO]N EN EL REGISTRO|SE INSCRIBIR[ÁA]/i,T),"warn")
+  ];
+  if(data.tipo==="arrendamiento"){
+    var a1=[
+      chk("arr-nombres","Arrendador y arrendatario identificados",
+        "Nombre completo de quien renta el inmueble y de quien lo toma en arrendamiento, sin abreviaturas.",
+        data.partes.filter(function(x){return /arrendador|propietario/i.test(x.rol);}).length &&
+        data.partes.filter(function(x){return /arrendatari[oa]|inquilin[oa]/i.test(x.rol);}).length
+          ?{i:data.partes[0].i,v:data.partes.map(function(x){return x.rol+": "+x.nombre;}).join(" · ")}
+          :(data.partes.length?{i:data.partes[0].i,v:data.partes.map(function(x){return x.rol+": "+x.nombre;}).join(" · ")}:null),
+        "bad",
+        (data.partes.filter(function(x){return /arrendador|propietario/i.test(x.rol);}).length &&
+         data.partes.filter(function(x){return /arrendatari[oa]|inquilin[oa]/i.test(x.rol);}).length)?"ok":"warn"),
+      chk("arr-identificacion","Identificación oficial (INE)",
+        "Que conste la credencial para votar de las partes: clave de elector, folio o copia anexa de la INE.",
+        has(/CREDENCIAL PARA VOTAR|CLAVE DE ELECTOR|IDENTIFICACI[ÓO]N OFICIAL|\bINE\b|\bIFE\b/i,T) ||
+        (data.claves.length?{i:U.indexOf(data.claves[0].valor),v:data.claves[0].valor}:null),"warn"),
+      chk("arr-curprfc","CURP y RFC de las partes",
+        "CURP y RFC del arrendador y del arrendatario (necesarios para facturar la renta y para cualquier acción legal).",
+        data.curps.length||data.rfcs.length
+          ?{i:0,v:(data.curps.map(function(c){return "CURP "+c.valor;}).concat(data.rfcs.map(function(r){return "RFC "+r.valor;}))).join(" · ")}
+          :null,"warn"),
+      chk("arr-domicilio-partes","Domicilio de las partes y C.P.",
+        "Domicilio particular de cada parte (distinto del inmueble arrendado) para notificaciones, con código postal.",
+        has(/DOMICILIO[^.\n]{0,140}/i,T) || (data.cps.length?has(/C\.?\s?P\.?\s*:?\s*\d{5}/i,T):null)),
+      chk("arr-civil","Estado civil / ocupación",
+        "Estado civil y ocupación de las partes, datos de identificación habituales en el contrato.",
+        has(/ESTADO CIVIL|SOLTER[OA]|CASAD[OA]|DIVORCIAD[OA]|VIUD[OA]|OCUPACI[ÓO]N/i,T),"warn"),
+      chk("arr-fiador","Fiador o aval",
+        "Si se pide garantía: nombre del fiador/aval, su identificación y domicilio, y que firme el contrato.",
+        has(/FIADOR|AVAL|OBLIGADO SOLIDARIO/i,T),"warn"),
+      chk("arr-poder","Representación y poderes",
+        "Si firma un apoderado o una empresa: poder notarial o acta constitutiva con facultades para arrendar.",
+        has(/PODER NOTARIAL|APODERAD[OA]|REPRESENTANTE LEGAL|EN REPRESENTACI[ÓO]N|ACTA CONSTITUTIVA/i,T),"warn")
+    ];
+    var a2=[
+      chk("arr-inmueble","Inmueble arrendado identificado",
+        "Descripción del bien que se renta: casa, departamento, local, bodega, con sus espacios.",
+        has(/INMUEBLE|CASA|DEPARTAMENTO|LOCAL|BODEGA|VIVIENDA|PREDIO/i,T)),
+      chk("arr-direccion","Dirección completa del inmueble",
+        "Calle, número, colonia, ciudad, estado y C.P. del inmueble arrendado.",
+        has(/(?:UBICAD[OA] EN|CON DOMICILIO EN|DIRECCI[ÓO]N|EN EL DOMICILIO)[^.\n]{0,160}/i,T)),
+      chk("arr-uso","Uso o destino del inmueble",
+        "Para qué se renta: casa habitación, comercio, oficina… y usos prohibidos.",
+        has(/CASA HABITACI[ÓO]N|USO (?:DEL INMUEBLE|HABITACIONAL|COMERCIAL)|DESTINO|GIRO COMERCIAL/i,T),"warn"),
+      chk("arr-estado","Estado del inmueble e inventario",
+        "Condiciones en que se entrega, inventario de muebles/equipos y quién repara qué.",
+        has(/INVENTARIO|ESTADO (?:DEL INMUEBLE|EN QUE SE)|BUEN ESTADO|CONDICIONES DE ENTREGA/i,T),"warn"),
+      chk("arr-propiedad","Propiedad del arrendador",
+        "Que el arrendador acredite ser dueño o tener derecho a rentar (escritura o título).",
+        has(/PROPIETARI[OA]|ESCRITURA|T[ÍI]TULO DE PROPIEDAD|DERECHO A ARRENDAR/i,T),"warn"),
+      chk("arr-servicios","Servicios: agua, luz, predial",
+        "Quién paga agua, energía eléctrica, predial, mantenimiento y demás servicios durante el arrendamiento.",
+        has(/AGUA|ENERG[ÍI]A EL[ÉE]CTRICA|LUZ|PREDIAL|SERVICIOS/i,T),"warn")
+    ];
+    var a3=[
+      chk("arr-renta","Renta mensual: monto",
+        "Cantidad mensual de la renta, en número y en letra, coincidiendo entre sí.",
+        data.renta?{i:data.renta.i,v:"Renta detectada: "+fmtMoney(data.renta.valor)}
+          :has(/RENTA[^.\n]{0,80}\$/i,T)),
+      chk("arr-renta-letra","Renta en letra",
+        "El monto escrito con letra (…pesos 00/100 M.N.) para evitar alteraciones.",
+        has(/\bPESOS\s+\d{2}\/100|MONEDA NACIONAL/i,T),"warn"),
+      chk("arr-dia-pago","Día y forma de pago",
+        "Día del mes en que vence la renta y cómo se paga (transferencia, depósito, efectivo) y contra qué recibo o factura.",
+        has(/D[ÍI]AS? \d{1,2} DE CADA MES|PRIMEROS? (?:CINCO|\d+) D[ÍI]AS|TRANSFERENCIA|DEP[ÓO]SITO BANCARIO|RECIBO|FACTURA/i,T),"warn"),
+      chk("arr-deposito","Depósito en garantía",
+        "Monto del depósito, para qué responde y cuándo y cómo se devuelve al terminar.",
+        data.deposito?{i:data.deposito.i,v:"Depósito detectado: "+fmtMoney(data.deposito.valor)}
+          :has(/DEP[ÓO]SITO/i,T),"warn"),
+      chk("arr-aumento","Aumento anual de la renta",
+        "Cómo sube la renta al renovar: porcentaje fijo o índice (INPC/inflación).",
+        has(/INCREMENTO|AUMENTO|INPC|INFLACI[ÓO]N|AJUSTE ANUAL/i,T),"warn"),
+      chk("arr-mora","Penalización por mora",
+        "Recargo o interés si la renta se paga tarde, y desde qué día corre.",
+        has(/MORA|RECARGO|INTER[ÉE]S MORATORIO|PENALIZACI[ÓO]N/i,T),"warn"),
+      chk("arr-iva","IVA y facturación",
+        "Si la renta causa IVA (local comercial) o está exenta (casa habitación) y si se emite factura.",
+        has(/\bIVA\b|IMPUESTO AL VALOR AGREGADO|FACTUR/i,T),"warn")
+    ];
+    var a4=[
+      chk("arr-vigencia","Vigencia: inicio y término",
+        "Fecha de inicio y de terminación del arrendamiento, o el plazo en meses/años.",
+        has(/VIGENCIA|PLAZO DE \d+|DEL \d{1,2} DE [A-ZÁÉÍÓÚ]+|INICIA|TERMINA|CONCLUYE|DURACI[ÓO]N/i,T)),
+      chk("arr-renovacion","Renovación o prórroga",
+        "Si al vencer se renueva, con qué aviso y bajo qué condiciones.",
+        has(/RENOVACI[ÓO]N|PR[ÓO]RROGA|T[ÁA]CITA RECONDUCCI[ÓO]N/i,T),"warn"),
+      chk("arr-terminacion","Terminación anticipada",
+        "Cómo puede terminar antes de tiempo cada parte, aviso previo y penalización si aplica.",
+        has(/TERMINACI[ÓO]N ANTICIPADA|RESCISI[ÓO]N|DAR POR TERMINADO/i,T),"warn"),
+      chk("arr-subarrendar","Subarrendamiento y cesión",
+        "Si el arrendatario puede subarrendar o ceder el contrato, o está prohibido.",
+        has(/SUBARREND|CEDER|CESI[ÓO]N DE DERECHOS/i,T),"warn"),
+      chk("arr-entrega","Entrega y devolución del inmueble",
+        "Entrega de llaves al inicio y devolución al final, en qué estado y con qué plazo para desocupar.",
+        has(/ENTREGA|DEVOLUCI[ÓO]N|DESOCUPAR|LLAVES/i,T),"warn"),
+      chk("arr-obligaciones","Obligaciones y prohibiciones",
+        "Mantenimiento, reparaciones, modificaciones, mascotas, ruido u otras reglas de uso.",
+        has(/OBLIGACIONES|PROHIBID|MANTENIMIENTO|REPARACIONES|MODIFICACIONES/i,T),"warn"),
+      {id:"arr-blancos",titulo:"Espacios en blanco sin llenar",
+       desc:"Huecos (___), corchetes vacíos o datos «por definir»: deben llenarse antes de firmar.",
+       auto: blancos.length?"bad":"ok",
+       evidencia: blancos.length?snippet(T,blancos[0].i,blancos[0].v.length)+
+         (blancos.length>1?"  ·  "+blancos.length+" huecos en total":""):
+         "No se detectaron huecos tipo ___ o [ ] en el texto."},
+      chk("arr-lugar-fecha","Lugar y fecha de firma",
+        "Ciudad y fecha en que se firma el contrato.",
+        has(/EN (?:LA CIUDAD DE )?[A-ZÁÉÍÓÚÑ ]{3,40},?\s+(?:A|EL D[ÍI]A)\s+\d{1,2}\s+DE/i,T) ||
+        (data.fechas.length?{i:data.fechas[0].i,v:data.fechas[0].texto}:null),"warn"),
+      chk("arr-firmas","Firmas de las partes y testigos",
+        "Firma del arrendador, del arrendatario, del fiador si lo hay, y de dos testigos.",
+        has(/FIRMA|FIRMAN|TESTIGOS?/i,T)),
+      chk("arr-jurisdiccion","Jurisdicción y tribunales",
+        "Tribunales competentes en caso de conflicto (normalmente los del lugar del inmueble).",
+        has(/JURISDICCI[ÓO]N|TRIBUNALES|JUECES/i,T),"warn")
+    ];
+    return [
+      {titulo:"1 · Partes del arrendamiento",items:a1},
+      {titulo:"2 · Inmueble arrendado",items:a2},
+      {titulo:"3 · Renta, depósito y pagos",items:a3},
+      {titulo:"4 · Vigencia y cláusulas del contrato",items:a4}
+    ];
+  }
+  return [
+    {titulo:"1 · Datos de las partes y representación",items:s1},
+    {titulo:"2 · Objeto del contrato y situación legal",items:s2},
+    {titulo:"3 · Precio, pagos y gastos",items:s3,extra:montoTotal},
+    {titulo:"4 · Cláusulas y formalidades notariales",items:s4}
+  ];
+}
+
+function crossAlerts(text,data,ref){
+  var alerts=[], U=text.toUpperCase();
+  data.curps.forEach(function(c){
+    if(!c.digitoOk) alerts.push({t:"bad",txt:"La CURP <b class='mono'>"+esc(c.valor)+"</b> no pasa el dígito verificador (debería terminar en <b>"+c.digitoEsperado+"</b>). Revisa si hay un error de captura u OCR."});
+    if(!c.fechaOk) alerts.push({t:"bad",txt:"La fecha contenida en la CURP <b class='mono'>"+esc(c.valor)+"</b> no es una fecha válida."});
+  });
+  data.rfcs.forEach(function(r){
+    if(!r.fechaOk) alerts.push({t:"bad",txt:"El RFC <b class='mono'>"+esc(r.valor)+"</b> contiene una fecha inválida ("+r.fechaTxt+")."});
+    if(r.generico) alerts.push({t:"warn",txt:"Se usa el RFC genérico <b class='mono'>"+esc(r.valor)+"</b>: confirma que sea correcto para esta operación."});
+    // RFC persona física vs CURP con mismas iniciales
+    data.curps.forEach(function(c){
+      if(r.valor.length===13 && c.valor.slice(0,4)===r.valor.slice(0,4) && c.valor.slice(4,10)!==r.yymmdd)
+        alerts.push({t:"bad",txt:"El RFC <b class='mono'>"+esc(r.valor)+"</b> y la CURP <b class='mono'>"+esc(c.valor)+"</b> comparten iniciales pero la fecha de nacimiento no coincide ("+r.fechaTxt+" vs "+fmtFecha(c.fecha)+")."});
+    });
+  });
+  data.claves.forEach(function(k){
+    if(!data.curps.length) return;
+    var coincide=data.curps.some(function(c){
+      return k.yymmdd===c.valor.slice(4,10) && k.sexo===c.sexo;
+    });
+    if(!coincide)
+      alerts.push({t:"warn",txt:"La clave de elector <b class='mono'>"+esc(k.valor)+"</b> (fecha "+k.yymmdd+", "+k.sexo+") no concuerda en fecha y sexo con ninguna CURP del documento: verifica que sea de una de las partes."});
+  });
+  var anioActual=new Date().getFullYear();
+  data.vigencias.forEach(function(v){
+    if(v<anioActual) alerts.push({t:"bad",txt:"Se detectó una INE con <b>vigencia "+v+"</b>, ya vencida. Debe renovarse antes de firmar."});
+    else if(v===anioActual) alerts.push({t:"warn",txt:"Una INE vence este año (<b>"+v+"</b>): confirma que siga vigente el día de la firma."});
+  });
+  data.cps.forEach(function(cp){
+    if(!cp.estado) alerts.push({t:"warn",txt:"El C.P. <b class='mono'>"+esc(cp.valor)+"</b> no corresponde a un rango conocido: verifica los dígitos."});
+  });
+  // C.P. vs entidad mencionada junto a él / en el documento
+  var estadosDoc=Object.keys(CURP_ESTADOS).map(function(k){return CURP_ESTADOS[k];})
+    .filter(function(e){return e!=="Nacido en el extranjero" && norm(U).indexOf(norm(e))>=0;});
+  data.cps.forEach(function(cp){
+    if(cp.estado && estadosDoc.length && estadosDoc.indexOf(cp.estado)<0)
+      alerts.push({t:"warn",txt:"El C.P. <b class='mono'>"+esc(cp.valor)+"</b> corresponde a <b>"+esc(cp.estado)+"</b>, pero en el documento se menciona "+esc(estadosDoc.join(", "))+". Confirma que el domicilio sea el correcto."});
+  });
+  // Montos: anticipo + saldo = precio
+  function montoEtiquetado(re){
+    var m=re.exec(text); if(!m) return null;
+    var seg=text.slice(m.index,m.index+160);
+    var mm=/\$\s?([\d.,]+)/.exec(seg); if(!mm) return null;
+    return parseFloat(mm[1].replace(/,(?=\d{3}\b)/g,"").replace(/\.(\d{3})\b/g,"$1"));
+  }
+  var precio=montoEtiquetado(/PRECIO(?:\s+TOTAL)?/i),
+      anticipo=montoEtiquetado(/ANTICIPO|ENGANCHE/i),
+      saldo=montoEtiquetado(/SALDO/i);
+  if(precio&&anticipo&&saldo){
+    if(Math.abs(anticipo+saldo-precio)<0.01)
+      alerts.push({t:"ok",txt:"Anticipo ("+fmtMoney(anticipo)+") + saldo ("+fmtMoney(saldo)+") = precio total ("+fmtMoney(precio)+"). ✓"});
+    else
+      alerts.push({t:"bad",txt:"Anticipo ("+fmtMoney(anticipo)+") + saldo ("+fmtMoney(saldo)+") = "+fmtMoney(anticipo+saldo)+", pero el precio dice "+fmtMoney(precio)+". No cuadra."});
+  }
+  // Fechas futuras / muy antiguas
+  var hoy=new Date();
+  data.fechas.forEach(function(f){
+    if(f.fecha>new Date(hoy.getFullYear()+30,0,1))
+      alerts.push({t:"warn",txt:"Fecha sospechosa en el documento: «"+esc(f.texto)+"»."});
+  });
+  if(data.tipo==="arrendamiento"){
+    if(data.renta && data.deposito && Math.abs(data.deposito.valor-data.renta.valor)>0.01)
+      alerts.push({t:"info",txt:"Renta mensual detectada: <b>"+fmtMoney(data.renta.valor)+"</b>; depósito: <b>"+fmtMoney(data.deposito.valor)+"</b> ("+(data.deposito.valor/data.renta.valor).toFixed(1)+" meses de renta). Confirma que así se haya pactado."});
+    else if(data.renta)
+      alerts.push({t:"ok",txt:"Renta mensual detectada: <b>"+fmtMoney(data.renta.valor)+"</b>"+(data.deposito?", depósito de "+fmtMoney(data.deposito.valor):"")+"."});
+    if(!data.renta)
+      alerts.push({t:"warn",txt:"No se detectó el monto de la renta mensual con claridad: verifica que el contrato lo diga en número y en letra."});
+    if(!data.partes.length)
+      alerts.push({t:"warn",txt:"No se pudieron identificar los nombres del arrendador y arrendatario en el texto: revisa que el contrato los nombre completos al inicio."});
+  }
+  if(ref && ref.curp){
+    var rc=validaCurp(ref.curp);
+    if(ref.curp.length===18 && !rc.digitoOk)
+      alerts.push({t:"warn",txt:"La CURP de referencia que capturaste tampoco pasa el dígito verificador (terminaría en "+rc.digitoEsperado+"): revísala contra la credencial."});
+  }
+  return alerts;
+}
+
+function getRef(){
+  return {
+    nombre:$("refNombre").value.trim(),
+    curp:$("refCurp").value.trim().toUpperCase().replace(/\s/g,""),
+    rfc:$("refRfc").value.trim().toUpperCase().replace(/\s/g,""),
+    cp:$("refCp").value.trim().replace(/\D/g,""),
+    clave:$("refClave").value.trim().toUpperCase().replace(/\s/g,""),
+    fecha:$("refFecha").value
+  };
+}
+
+function cotejoRows(text,data,ref){
+  var rows=[], U=text.toUpperCase(), N=norm(text);
+  function fila(campo,referencia,enDoc,estado,detalle){
+    rows.push({campo:campo,referencia:referencia,enDoc:enDoc,estado:estado,detalle:detalle});
+  }
+  // Nombre
+  if(ref.nombre){
+    var enTexto=N.indexOf(norm(ref.nombre))>=0;
+    if(enTexto) fila("Nombre completo",ref.nombre,"Aparece tal cual","ok","Coincide letra por letra (sin acentos).");
+    else{
+      // buscar la línea más parecida
+      var mejor="",mejorSim=0;
+      text.split(/\n|;/).forEach(function(linea){
+        var s=similarity(ref.nombre,linea.trim().slice(0,80));
+        if(s>mejorSim){mejorSim=s;mejor=linea.trim();}
+      });
+      if(mejorSim>0.72) fila("Nombre completo",ref.nombre,mejor.slice(0,90),"warn",
+        "No aparece exacto. Lo más parecido tiene "+Math.round(mejorSim*100)+"% de similitud: revisa acentos, orden de apellidos o un error de captura/OCR.");
+      else fila("Nombre completo",ref.nombre,"No se encontró","bad",
+        "El nombre de la INE no aparece en el documento. Verifica que sea la persona correcta.");
+    }
+  }
+  // CURP
+  if(ref.curp){
+    var enDoc=data.curps.filter(function(c){return c.valor===ref.curp;})[0];
+    if(enDoc) fila("CURP",ref.curp,enDoc.valor,enDoc.digitoOk?"ok":"warn",
+      enDoc.digitoOk?"Coincide y el dígito verificador es válido. Nacimiento "+fmtFecha(enDoc.fecha)+", "+enDoc.sexo+", "+enDoc.estado+"."
+                    :"Coincide con la referencia, pero el dígito verificador no es válido (debería terminar en "+enDoc.digitoEsperado+").");
+    else if(data.curps.length) fila("CURP",ref.curp,data.curps.map(function(c){return c.valor;}).join(", "),"bad",
+      "La CURP del documento no es la de la INE de referencia.");
+    else fila("CURP",ref.curp,"No se encontró CURP en el documento","warn",
+      "Pide que se agregue la CURP de la parte al instrumento o a sus anexos.");
+  }
+  // RFC
+  if(ref.rfc){
+    var rEn=data.rfcs.filter(function(r){return r.valor===ref.rfc;})[0];
+    if(rEn) fila("RFC",ref.rfc,rEn.valor,rEn.fechaOk?"ok":"warn",
+      rEn.fechaOk?"Coincide. "+rEn.tipo+", fecha contenida "+rEn.fechaTxt+".":"Coincide, pero la fecha contenida es inválida.");
+    else if(data.rfcs.length) fila("RFC",ref.rfc,data.rfcs.map(function(r){return r.valor;}).join(", "),"bad",
+      "El RFC del documento no coincide con el de referencia.");
+    else fila("RFC",ref.rfc,"No se encontró RFC en el documento","warn",
+      "Verifica el RFC contra la constancia de situación fiscal.");
+  }
+  // C.P.
+  if(ref.cp){
+    var cpEn=data.cps.filter(function(c){return c.valor===ref.cp;})[0];
+    var est=cpEstado(ref.cp);
+    if(cpEn) fila("Código postal",ref.cp,cpEn.valor,"ok",
+      "Coincide."+(est?" Corresponde a "+est+".":""));
+    else if(data.cps.length) fila("Código postal",ref.cp,data.cps.map(function(c){return c.valor;}).join(", "),"bad",
+      "El C.P. del documento difiere del domicilio de la INE"+(est?" (el de referencia es de "+est+")":"")+". Puede ser otro domicilio: confirma cuál debe constar.");
+    else fila("Código postal",ref.cp,"No se encontró C.P. en el documento","warn",
+      "El domicilio debe incluir código postal de 5 dígitos.");
+  }
+  // Clave de elector
+  if(ref.clave){
+    var kEn=data.claves.filter(function(k){return k.valor===ref.clave;})[0];
+    if(kEn) fila("Clave de elector",ref.clave,kEn.valor,"ok","Coincide con la credencial de referencia.");
+    else if(data.claves.length) fila("Clave de elector",ref.clave,data.claves.map(function(k){return k.valor;}).join(", "),"bad",
+      "La clave de elector del documento no es la de referencia.");
+    else fila("Clave de elector",ref.clave,"No se encontró en el documento","warn",
+      "Si el instrumento cita la identificación, debe incluir la clave de elector.");
+  }
+  // Fecha de nacimiento vs CURP
+  if(ref.fecha && data.curps.length){
+    var p=ref.fecha.split("-"), fRef=new Date(+p[0],+p[1]-1,+p[2]);
+    var match=data.curps.filter(function(c){return fmtFecha(c.fecha)===fmtFecha(fRef);})[0];
+    fila("Fecha de nacimiento",fmtFecha(fRef),
+      data.curps.map(function(c){return fmtFecha(c.fecha);}).join(", "),
+      match?"ok":"bad",
+      match?"La fecha contenida en la CURP coincide con la capturada."
+           :"La fecha contenida en la CURP no coincide con la de la INE capturada.");
+  }
+  return rows;
+}
+
+function estadoDe(item){
+  var m=manual[item.id];
+  if(m==="ok") return "ok"; if(m==="obs") return "warn"; if(m==="na") return "na";
+  return item.auto;
+}
+function pctSeccion(sec){
+  var total=0,puntos=0;
+  sec.items.forEach(function(it){
+    var e=estadoDe(it); if(e==="na") return;
+    total++; puntos+= e==="ok"?1:(e==="warn"?0.5:0);
+  });
+  return total?Math.round(puntos/total*100):100;
+}
+
+function analyze(){
+  var activos=docs.filter(function(d){return d.text && d.text.trim().length>20;});
+  if(!activos.length){ showEmpty(); return; }
+  var text=activos.map(function(d){return d.text;}).join("\n\n");
+  var data=extractData(text);
+  var ref=getRef();
+  var rows=cotejoRows(text,data,ref);
+  var secciones=buildChecks(text,data);
+  var alerts=crossAlerts(text,data,ref);
+  lastAnalysis={text:text,data:data,ref:ref,rows:rows,secciones:secciones,alerts:alerts,activos:activos};
+  renderResults();
+}
+
+function renderResults(){
+  var a=lastAnalysis; if(!a) return;
+  var data=a.data, secciones=a.secciones, rows=a.rows, alerts=a.alerts;
+  var totalItems=0,ok=0,warn=0,bad=0;
+  secciones.forEach(function(sec){ sec.items.forEach(function(it){
+    var e=estadoDe(it); if(e==="na")return; totalItems++;
+    if(e==="ok")ok++; else if(e==="warn")warn++; else bad++;
+  });});
+  var pct=totalItems?Math.round((ok+warn*0.5)/totalItems*100):0;
+  var cotejoBad=rows.filter(function(r){return r.estado==="bad";}).length;
+  var alertBad=alerts.filter(function(x){return x.t==="bad";}).length;
+  var veredicto, vcolor;
+  if(cotejoBad||alertBad||bad>=4){ veredicto="No firmar todavía: hay diferencias por corregir"; vcolor="var(--bad)"; }
+  else if(bad||warn>=5){ veredicto="Revisar observaciones antes de firmar"; vcolor="var(--warn)"; }
+  else{ veredicto="Sin diferencias graves detectadas"; vcolor="var(--ok)"; }
+  var circ=2*Math.PI*52;
+
+  var h="";
+  h+='<div class="scorebar"><div class="ring">'+
+     '<svg width="118" height="118"><circle cx="59" cy="59" r="52" fill="none" stroke="var(--line)" stroke-width="10"/>'+
+     '<circle cx="59" cy="59" r="52" fill="none" stroke="'+vcolor+'" stroke-width="10" stroke-linecap="round" '+
+     'stroke-dasharray="'+circ+'" stroke-dashoffset="'+(circ*(1-pct/100))+'"/></svg>'+
+     '<div class="val"><b>'+pct+'%</b><span>REVISIÓN</span></div></div>'+
+     '<div><div class="verdict" style="color:'+vcolor+'">'+esc(veredicto)+'</div>'+
+     '<div class="counts"><span class="pill ok">✓ '+ok+' verificados</span>'+
+     '<span class="pill warn">⚠ '+warn+' por revisar</span>'+
+     '<span class="pill bad">✕ '+bad+' no detectados</span>'+
+     (rows.length?'<span class="pill '+(cotejoBad?"bad":"ok")+'">Cotejo INE: '+
+       (rows.length-cotejoBad)+'/'+rows.length+' coinciden</span>':"")+
+     '</div><p class="sect-sub" style="margin-top:10px">Documentos analizados: '+
+     a.activos.map(function(d){return "<b>"+esc(d.name)+"</b>";}).join(", ")+
+     '. «No detectado» significa que no se encontró en el texto: puede estar en un anexo o requerir confirmación manual con los botones de cada punto.</p></div></div>';
+
+  if(alerts.length){
+    h+='<div class="alerts">'+alerts.map(function(x){
+      var ico=x.t==="bad"?"✕":x.t==="warn"?"⚠":x.t==="ok"?"✓":"ℹ";
+      return '<div class="alert '+x.t+'"><b>'+ico+'</b><span>'+x.txt+'</span></div>';
+    }).join("")+'</div>';
+  }
+
+  /* Cotejo */
+  h+='<h3 class="sect">Cotejo de identidad: INE · CURP · RFC · C.P.</h3>';
+  if(rows.length){
+    h+='<p class="sect-sub">Comparación de los datos de referencia que capturaste contra lo que dice el documento.</p>'+
+       '<div class="tablewrap"><table><thead><tr><th>Campo</th><th>Referencia (INE)</th><th>En el documento</th><th>Resultado</th></tr></thead><tbody>'+
+       rows.map(function(r){
+         var badge=r.estado==="ok"?'<span class="badge ok">✓ Coincide</span>':
+           r.estado==="warn"?'<span class="badge warn">⚠ Revisar</span>':'<span class="badge bad">✕ No coincide</span>';
+         return '<tr><td data-l="Campo"><b>'+esc(r.campo)+'</b></td>'+
+           '<td data-l="Referencia"><span class="mono">'+esc(r.referencia)+'</span></td>'+
+           '<td data-l="En el documento"><span class="mono">'+esc(r.enDoc)+'</span></td>'+
+           '<td data-l="Resultado">'+badge+'<div style="margin-top:5px;color:var(--muted);font-size:13px">'+esc(r.detalle)+'</div></td></tr>';
+       }).join("")+'</tbody></table></div>';
+  }else{
+    h+='<p class="sect-sub">Captura los datos de la INE en el paso 2 para compararlos letra por letra. Mientras tanto, abajo se valida el formato y la concordancia interna de cada dato encontrado.</p>';
+  }
+
+  /* Datos extraídos */
+  if(data.tipo==="arrendamiento")
+    h+='<div class="alerts"><div class="alert info"><b>ℹ</b><span>Se detectó un <b>contrato de arrendamiento</b>: la revisión de abajo es la de arrendamiento (partes, inmueble, renta y depósito, vigencia y cláusulas), no la de compraventa.</span></div></div>';
+  h+='<h3 class="sect">Datos encontrados en el documento</h3>'+
+     '<p class="sect-sub">Extraídos automáticamente del texto (incluido el OCR). Confirma contra el original los que vayan a constar en la escritura.</p><div class="datagrid">';
+  function card(titulo,items,vacio){
+    return '<div class="datacard"><h4>'+titulo+'</h4>'+
+      (items.length?items.join(""):'<div class="none">'+vacio+'</div>')+'</div>';
+  }
+  h+=card("Partes detectadas",data.partes.map(function(x){
+    return '<div class="item"><b>'+esc(x.nombre)+'</b><small>'+esc(x.rol)+'</small></div>';
+  }),"No se identificaron nombres con rol (arrendador, arrendatario, vendedor…).");
+  if(data.tipo==="arrendamiento")
+    h+=card("Renta y depósito",[
+      data.renta?'<div class="item">Renta mensual <b>'+fmtMoney(data.renta.valor)+'</b></div>':'',
+      data.deposito?'<div class="item">Depósito <b>'+fmtMoney(data.deposito.valor)+'</b></div>':''
+    ].filter(Boolean),"No se detectó renta ni depósito con monto.");
+  h+=card("CURP",data.curps.map(function(c){
+    return '<div class="item"><span class="mono"><b>'+esc(c.valor)+'</b></span> '+
+      (c.digitoOk?'<span class="badge ok">dígito ✓</span>':'<span class="badge bad">dígito ✕</span>')+
+      '<small>Nacimiento '+fmtFecha(c.fecha)+' · '+c.sexo+' · '+esc(c.estado)+'</small></div>';
+  }),"No se encontró ninguna CURP.");
+  h+=card("RFC",data.rfcs.map(function(r){
+    return '<div class="item"><span class="mono"><b>'+esc(r.valor)+'</b></span> '+
+      (r.fechaOk?'<span class="badge ok">fecha ✓</span>':'<span class="badge bad">fecha ✕</span>')+
+      '<small>'+r.tipo+' · fecha contenida '+r.fechaTxt+(r.generico?' · genérico':'')+'</small></div>';
+  }),"No se encontró ningún RFC.");
+  h+=card("Código postal",data.cps.map(function(c){
+    return '<div class="item"><span class="mono"><b>'+esc(c.valor)+'</b></span>'+
+      '<small>'+(c.estado?esc(c.estado):"Rango no reconocido")+'</small></div>';
+  }),"No se encontró C.P. con contexto (C.P. / código postal).");
+  h+=card("Clave de elector (INE)",data.claves.map(function(k){
+    return '<div class="item"><span class="mono"><b>'+esc(k.valor)+'</b></span>'+
+      '<small>Fecha contenida '+k.yymmdd+' · '+k.sexo+'</small></div>';
+  }).concat(data.vigencias.map(function(v){
+    var vencida=v<new Date().getFullYear();
+    return '<div class="item">Vigencia <b>'+v+'</b> '+
+      (vencida?'<span class="badge bad">vencida</span>':'<span class="badge ok">vigente</span>')+'</div>';
+  })),"No se encontró clave de elector.");
+  var montosUnicos=uniq(data.montos.map(function(m){return m.valor;}))
+    .sort(function(x,y){return y-x;}).slice(0,6);
+  h+=card("Montos",montosUnicos.map(function(v){
+    return '<div class="item"><b>'+fmtMoney(v)+'</b></div>';
+  }),"No se encontraron montos con $.");
+  var fechasUnicas=uniq(data.fechas.map(function(f){return f.texto;}));
+  h+=card("Fechas",fechasUnicas.slice(0,8).map(function(f){
+    return '<div class="item">'+esc(f)+'</div>';
+  }),"No se encontraron fechas.");
+  h+=card("Contacto",data.correos.map(function(c){
+    return '<div class="item">'+esc(c)+'</div>';
+  }).concat(data.telefonos.slice(0,4).map(function(t){
+    return '<div class="item mono">'+esc(t)+'</div>';
+  })),"Sin correo ni teléfono detectados.");
+  h+='</div>';
+
+  /* Cuatro revisiones */
+  h+='<h3 class="sect">Las cuatro revisiones notariales</h3>'+
+     '<p class="sect-sub">Cada punto muestra la evidencia encontrada en el texto. Si lo confirmaste en el original o en un anexo, márcalo <b>Verificado</b>; si aplica una observación, márcala; si no aplica a este acto, <b>N/A</b>. El porcentaje se recalcula.</p>';
+  secciones.forEach(function(sec){
+    var p=pctSeccion(sec);
+    h+='<div class="rev"><div class="rev-head"><h4>'+esc(sec.titulo)+'</h4>'+
+       '<div class="meter"><i style="width:'+p+'%"></i></div><span class="pct">'+p+'%</span></div>';
+    sec.items.forEach(function(it){
+      var e=estadoDe(it);
+      var ico=e==="ok"?"✓":e==="warn"?"⚠":e==="bad"?"✕":"—";
+      var m=manual[it.id]||"";
+      h+='<div class="check"><div class="ico '+e+'">'+ico+'</div>'+
+         '<div><div class="t">'+esc(it.titulo)+'</div><div class="d">'+esc(it.desc)+'</div>'+
+         (it.evidencia?'<div class="ev"><b>Evidencia:</b> '+esc(it.evidencia)+'</div>':
+           '<div class="ev">Sin evidencia en el texto analizado.</div>')+
+         '</div><div class="acts" role="group" aria-label="Confirmación manual: '+esc(it.titulo)+'">'+
+         '<button type="button" data-item="'+it.id+'" data-val="ok" class="'+(m==="ok"?"sel-ok":"")+'">Verificado</button>'+
+         '<button type="button" data-item="'+it.id+'" data-val="obs" class="'+(m==="obs"?"sel-obs":"")+'">Observación</button>'+
+         '<button type="button" data-item="'+it.id+'" data-val="na" class="'+(m==="na"?"sel-na":"")+'">N/A</button>'+
+         '</div></div>';
+    });
+    h+='</div>';
+  });
+
+  /* Reporte + texto */
+  h+='<h3 class="sect">Reporte y texto extraído</h3>'+
+     '<p class="sect-sub">Descarga el reporte para el expediente o copia el resumen. El texto completo queda abajo para buscar cualquier dato.</p>'+
+     '<div class="btnrow" style="margin:0 0 16px">'+
+     '<button class="btn primary" id="btnReport" type="button">Descargar reporte (.txt)</button>'+
+     '<button class="btn" id="btnCopy" type="button">Copiar resumen</button>'+
+     '<button class="btn reset js-reset" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg> Nuevo cotejo</button></div>'+
+     '<div class="tabs" id="docTabs">'+a.activos.map(function(d){
+       return '<button type="button" data-doc="'+d.id+'" class="'+(d.id===activeTab?"on":"")+'">'+esc(d.name)+'</button>';
+     }).join("")+'</div>'+
+     '<div class="searchrow"><input id="docSearch" type="search" placeholder="Buscar en el texto extraído (nombre, folio, monto…)">'+
+     '<span class="pill info" id="searchCount" style="align-self:center"></span></div>'+
+     '<div class="docview" id="docView"></div>';
+
+  $("emptyState").classList.add("hidden");
+  var box=$("results"); box.classList.remove("hidden"); box.innerHTML=h;
+
+  box.querySelectorAll(".acts button").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-item"), val=b.getAttribute("data-val");
+      if(manual[id]===val) delete manual[id]; else manual[id]=val;
+      renderResults();
+    });
+  });
+  box.querySelectorAll("#docTabs button").forEach(function(b){
+    b.addEventListener("click",function(){
+      activeTab=+b.getAttribute("data-doc"); renderResults();
+    });
+  });
+  $("btnReport").addEventListener("click",downloadReport);
+  $("btnCopy").addEventListener("click",copySummary);
+  box.querySelectorAll(".js-reset").forEach(function(b){ b.addEventListener("click",resetAll); });
+  var search=$("docSearch");
+  search.addEventListener("input",function(){ paintDoc(search.value); });
+  paintDoc("");
+}
+
+function paintDoc(query){
+  var a=lastAnalysis; if(!a) return;
+  var doc=a.activos.filter(function(d){return d.id===activeTab;})[0]||a.activos[0];
+  var view=$("docView"); if(!view||!doc) return;
+  var text=doc.text;
+  if(!query){ view.textContent=text; $("searchCount").textContent=""; return; }
+  var idx=[],low=text.toLowerCase(),q=query.toLowerCase(),pos=0;
+  while(true){ var i=low.indexOf(q,pos); if(i<0)break; idx.push(i); pos=i+q.length; }
+  $("searchCount").textContent=idx.length?idx.length+" coincidencia"+(idx.length>1?"s":""):"Sin coincidencias";
+  var out="",last=0;
+  idx.slice(0,300).forEach(function(i){
+    out+=esc(text.slice(last,i))+"<mark>"+esc(text.slice(i,i+q.length))+"</mark>";
+    last=i+q.length;
+  });
+  out+=esc(text.slice(last));
+  view.innerHTML=out;
+}
+
+/* ================= Reporte ================= */
+function buildReport(){
+  var a=lastAnalysis; if(!a) return "";
+  var L=[];
+  L.push("REPORTE DE REVISIÓN NOTARIAL");
+  L.push("Generado: "+new Date().toLocaleString("es-MX"));
+  L.push("Documentos: "+a.activos.map(function(d){return d.name;}).join(", "));
+  L.push("");
+  if(a.alerts.length){
+    L.push("ALERTAS DE CONCORDANCIA");
+    a.alerts.forEach(function(x){
+      L.push(" ["+(x.t==="bad"?"ERROR":x.t==="warn"?"REVISAR":"OK")+"] "+
+        x.txt.replace(/<[^>]+>/g,""));
+    });
+    L.push("");
+  }
+  if(a.rows.length){
+    L.push("COTEJO CONTRA REFERENCIA (INE)");
+    a.rows.forEach(function(r){
+      L.push(" - "+r.campo+": referencia ["+r.referencia+"] vs documento ["+r.enDoc+"] -> "+
+        (r.estado==="ok"?"COINCIDE":r.estado==="warn"?"REVISAR":"NO COINCIDE")+". "+r.detalle);
+    });
+    L.push("");
+  }
+  L.push("DATOS ENCONTRADOS");
+  if(a.data.tipo==="arrendamiento") L.push(" Tipo: contrato de arrendamiento");
+  a.data.partes.forEach(function(x){L.push(" "+x.rol+": "+x.nombre);});
+  if(a.data.renta) L.push(" Renta mensual: "+fmtMoney(a.data.renta.valor));
+  if(a.data.deposito) L.push(" Depósito: "+fmtMoney(a.data.deposito.valor));
+  a.data.curps.forEach(function(c){L.push(" CURP "+c.valor+" (dígito "+(c.digitoOk?"válido":"INVÁLIDO")+", nacimiento "+fmtFecha(c.fecha)+", "+c.sexo+", "+c.estado+")");});
+  a.data.rfcs.forEach(function(r){L.push(" RFC "+r.valor+" ("+r.tipo+")");});
+  a.data.cps.forEach(function(c){L.push(" C.P. "+c.valor+" ("+(c.estado||"rango no reconocido")+")");});
+  a.data.claves.forEach(function(k){L.push(" Clave de elector "+k.valor);});
+  L.push("");
+  a.secciones.forEach(function(sec){
+    L.push(sec.titulo.toUpperCase()+" — "+pctSeccion(sec)+"%");
+    sec.items.forEach(function(it){
+      var e=estadoDe(it);
+      var tag=e==="ok"?"[OK]":e==="warn"?"[REVISAR]":e==="bad"?"[NO DETECTADO]":"[N/A]";
+      L.push(" "+tag+" "+it.titulo);
+      if(it.evidencia) L.push("      Evidencia: "+it.evidencia);
+    });
+    L.push("");
+  });
+  L.push("Nota: cotejo interno de formato y concordancia. No sustituye la verificación oficial ante INE, RENAPO, SAT o Registro Público, ni el criterio del notario.");
+  return L.join("\n");
+}
+function downloadReport(){
+  var blob=new Blob([buildReport()],{type:"text/plain;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="reporte-revision-notarial.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+}
+function copySummary(){
+  var txt=buildReport();
+  var btn=$("btnCopy");
+  function done(){ btn.textContent="✓ Resumen copiado"; setTimeout(function(){btn.textContent="Copiar resumen";},2200); }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done,function(){fallback();});
+  }else fallback();
+  function fallback(){
+    var ta=document.createElement("textarea"); ta.value=txt;
+    document.body.appendChild(ta); ta.select();
+    try{document.execCommand("copy");done();}catch(e){btn.textContent="No se pudo copiar";}
+    ta.remove();
+  }
+}
+
+/* ================= Ejemplo ficticio ================= */
+var DEMO=[
+"ESCRITURA PÚBLICA NÚMERO 12,480",
+"En la ciudad de Veracruz, Veracruz, a 10 de diciembre de 2026, ante mí, Lic. Alejandro Ruiz Cordero, Notario Público Número 14, comparecen:",
+"",
+"PARTE VENDEDORA: el señor JUAN PÉREZ LÓPEZ, mexicano, mayor de edad, casado bajo el régimen de separación de bienes, con domicilio en Calle Independencia número 320, colonia Centro, Veracruz, Veracruz, C.P. 91700, RFC PELJ850620XY3, CURP PELJ850620HVZRPN01, quien se identifica con credencial para votar con clave de elector PRLPJN85062030H400 y vigencia 2024.",
+"",
+"PARTE COMPRADORA: la señora MARÍA FERNANDA TORRES VEGA, mexicana, mayor de edad, soltera, estado civil soltera, con domicilio en Avenida Díaz Mirón número 1150, colonia Centro, Veracruz, Veracruz, C.P. 91701, RFC TOVF920315AB1, CURP TOVF920315MVZRGR04.",
+"",
+"ANTECEDENTE: el vendedor adquirió el inmueble mediante escritura de compraventa número 8,210 de fecha 3 de marzo de 2015, por lo que es legítimo propietario.",
+"",
+"OBJETO: el inmueble ubicado en Calle Independencia número 320, colonia Centro, Veracruz, Veracruz, C.P. 91700, con superficie de 180.00 metros cuadrados, que colinda al norte con lote 5, al sur con Calle Independencia, al oriente con lote 7 y al poniente con lote 3. Folio real 045678 del Registro Público de la Propiedad. El inmueble se encuentra libre de todo gravamen, sin hipoteca ni embargo, y al corriente en el pago del impuesto predial.",
+"",
+"PRECIO: el precio total de la compraventa es la cantidad de $1,450,000.00 (UN MILLÓN CUATROCIENTOS CINCUENTA MIL PESOS 00/100 M.N.), que se paga así: anticipo de $300,000.00 mediante transferencia SPEI a la firma del presente instrumento, y el saldo de $1,100,000.00 a la firma de la escritura definitiva, en un plazo no mayor de 30 días.",
+"",
+"GASTOS: los honorarios notariales, el impuesto sobre adquisición de inmuebles (ISAI), los derechos de inscripción en el Registro Público y el avalúo serán por cuenta de la parte compradora.",
+"",
+"CLÁUSULAS: en caso de incumplimiento se aplicará una pena convencional del 10% del precio total. Procederá la rescisión del contrato si el saldo no se cubre en el plazo pactado. La entrega física del inmueble y su posesión se realizará al cubrirse el saldo total.",
+"",
+"Observaciones: ______________________",
+"",
+"Leído el presente instrumento, las partes lo firman ante mí. Doy fe. Sello de la notaría.",
+"Firma del vendedor: __________   Firma de la compradora: __________"
+].join("\n");
+
+/* ================= Eventos ================= */
+var drop=$("drop"), input=$("fileInput");
+/* El lector OCR se precalienta en segundo plano desde que se abre la
+   página (y al tocar «Seleccionar archivos»): mientras lees y eliges
+   el archivo ya se descarga el motor y el idioma español, y al subir
+   el escaneo la lectura empieza de inmediato en vez de sumar la
+   descarga después. Si la conexión es muy lenta o el usuario activó
+   el ahorro de datos, se espera a que toque «Seleccionar archivos».
+   Si el precalentamiento falla, se reintenta al subir el archivo. */
+function precalentarOcr(){ getOcrWorker().catch(function(){}); }
+$("btnPick").addEventListener("pointerdown",precalentarOcr);
+drop.addEventListener("dragenter",precalentarOcr);
+(function(){
+  var conn=navigator.connection||{};
+  if(conn.saveData||/^(slow-)?2g$/.test(conn.effectiveType||"")) return;
+  if(window.requestIdleCallback) requestIdleCallback(precalentarOcr,{timeout:4000});
+  else setTimeout(precalentarOcr,1500);
+})();
+$("btnPick").addEventListener("click",function(){ input.click(); });
+input.addEventListener("change",function(){
+  if(input.files.length) addFiles(input.files);
+  input.value="";
+});
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.remove("over"); });
+});
+drop.addEventListener("drop",function(e){
+  if(e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+$("btnPaste").addEventListener("click",function(){
+  var t=$("pasteText").value.trim();
+  if(t.length<20){ $("pasteText").focus(); return; }
+  var doc={id:++docSeq,name:"Texto pegado",kind:"TXT",text:t,pages:null,cls:"ok",
+    status:"Listo · "+t.split(/\s+/).length.toLocaleString("es-MX")+" palabras"};
+  docs.push(doc); activeTab=doc.id; renderFiles(); updateAnalyzeBtn();
+  setUploadStatus("ok","<b>Texto recibido.</b> El análisis está en «3 · Resultado de la revisión».");
+  analyze();
+  $("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+});
+$("btnDemo").addEventListener("click",function(){
+  var doc={id:++docSeq,name:"Ejemplo ficticio — compraventa",kind:"DEMO",text:DEMO,pages:null,cls:"ok",
+    status:"Datos ficticios para probar el revisor"};
+  docs.push(doc); activeTab=doc.id;
+  // Referencia de ejemplo: coincide en nombre/CURP, difiere el C.P. a propósito
+  if(!$("refNombre").value) $("refNombre").value="María Fernanda Torres Vega";
+  if(!$("refCurp").value) $("refCurp").value="TOVF920315MVZRGR04";
+  if(!$("refRfc").value) $("refRfc").value="TOVF920315AB1";
+  if(!$("refCp").value) $("refCp").value="91700";
+  renderFiles(); updateAnalyzeBtn();
+  setUploadStatus("ok","<b>Documento de ejemplo cargado.</b> El análisis está en «3 · Resultado de la revisión».");
+  analyze();
+  $("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+});
+document.querySelectorAll(".js-reset").forEach(function(b){ b.addEventListener("click",resetAll); });
+document.querySelectorAll(".js-analyze").forEach(function(b){
+  b.addEventListener("click",analyzeClick);
+});
+updateAnalyzeBtn();
+["refNombre","refCurp","refRfc","refCp","refClave","refFecha"].forEach(function(id){
+  $(id).addEventListener("change",function(){ if(lastAnalysis) analyze(); });
+});
+</script>
+</body>
+</html>
